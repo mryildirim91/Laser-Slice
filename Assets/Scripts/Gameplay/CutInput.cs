@@ -25,8 +25,8 @@ namespace LaserSlice.Gameplay
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            // A second finger is ignored.
-            if (_pointerId.HasValue)
+            // A second finger is ignored, as is any touch while cuts are not being taken.
+            if (_pointerId.HasValue || !_gameController.AcceptsCuts)
             {
                 return;
             }
@@ -78,6 +78,12 @@ namespace LaserSlice.Gameplay
         // Drops the gesture in progress without cutting.
         public void Cancel()
         {
+            // With no gesture, the beam may be showing the last cut.
+            if (!_pointerId.HasValue)
+            {
+                return;
+            }
+
             _pointerId = null;
             if (_laserBeam != null)
             {

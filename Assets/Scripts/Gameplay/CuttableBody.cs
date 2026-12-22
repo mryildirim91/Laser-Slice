@@ -19,6 +19,10 @@ namespace LaserSlice.Gameplay
 
         public Rigidbody Body { get; private set; }
         public PieceMesh Shape { get; private set; }
+        // Of the collision shape, as the camera sees it.
+        public float Area { get; private set; }
+        // This piece's share of the level's starting area, set by the field.
+        public float Contribution { get; set; }
 
         // Places the piece's local space on the board. Uses the body's pose, because the Transform is
         // interpolated and lags behind it.
@@ -93,7 +97,8 @@ namespace LaserSlice.Gameplay
             _meshCollider.sharedMesh = mesh;
             _meshCollider.sharedMaterial = _settings.PieceMaterial;
             // Mass follows the area the camera sees, and Unity derives the centre of mass.
-            Body.mass = MeshSlicer.ViewArea(Shape, ToBoard, out _);
+            Area = MeshSlicer.ViewArea(Shape, ToBoard, out _);
+            Body.mass = Area;
             LockToBoard();
         }
 

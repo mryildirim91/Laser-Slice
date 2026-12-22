@@ -542,7 +542,15 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** colliders of neighbouring pieces overlap and push each other. Loose-part grouping joins parts that should separate.
 - **Effort:** Claude 15–20 min, you 3–4 h.
 
-### Phase 6 — Collection, scoring, game states
+### Phase 6 — Collection, scoring, game states (built and checked in the Editor; phone check open)
+
+**Status (2026-12-22)**
+- Built: `Level`, the game states, moves, progress, win, lose, retry, pause, and `PieceField.Load` / `Collect` / `IsSettled`. 44 Edit Mode tests pass, 9 of them level rules.
+- The rule tests of 10.2 run in Edit Mode, stepping the rules and physics by hand.
+- `Level_01.prefab` and temporary text and buttons are in `Game.unity`. In Play Mode, with simulated touches: win, Next, pause mid-fall, resume, Retry and lose all behaved, with no console errors. Lose needed the pegs moved to ±1.2 and one move, set for that run only.
+- With no levels assigned, `GameController` cuts the scene's own toys without limit. `Stress.unity` uses this.
+- Levels load under the `PieceField` object, so there is no `LevelRoot`.
+- Open: playing by hand and on a phone. `Level` has no guide line or verified cuts yet (Phase 7).
 
 - **Objective:** a complete rules loop on one level.
 - **Prerequisites:** Phase 5.

@@ -4,23 +4,27 @@ using UnityEngine;
 
 namespace LaserSlice.Gameplay
 {
-    // Owns the live pieces and splits them.
+    // Owns the level and its live pieces: splits them and retires the collected ones.
     public class PieceField : MonoBehaviour
     {
+        // The bottom of the board, in board space.
+        private const float COLLECTION_LINE_Y = 0f;
         private static readonly ProfilerMarker CUT_MARKER = new("LaserSlice.Cut");
 
         [SerializeField] private SliceSettings _settings;
-        [Tooltip("Toys already placed in the scene.")]
+        [Tooltip("Toys placed straight in the scene. Levels bring their own.")]
         [SerializeField] private List<CuttableBody> _pieces = new();
 
         private readonly List<PieceMesh> _shapes = new();
         // Pooled fragments: those in play, and those waiting for a cut.
         private readonly List<CuttableBody> _fragments = new();
         private readonly Stack<CuttableBody> _spares = new();
+        private Level _level;
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
 
-        private void Start()
+        // In Awake, so that the pool is ready before the game controller loads a level.
+        private void Awake()
         {
             if (_settings == null || _settings.CutEdgeMaterial == null || _settings.PieceMaterial == null)
             {
@@ -43,6 +47,20 @@ namespace LaserSlice.Gameplay
                     _pieces.RemoveAt(i);
                 }
             }
+
+            ShareOutProgress();
+        }
+
+        // Replaces whatever is on the board with a fresh copy of the level.
+        public Level Load(Level prefab)
+        {
+            Clear();
+            _level = Instantiate(prefab, transform);
+            _level.GetComponentsInChildren(_pieces);
+            // The pieces read their bodies' poses before the next physics step.
+            Physics.SyncTransforms();
+            InitializePieces();
+            return _level;
         }
 
         // Splits every piece the segment passes through. Returns false when nothing was split.
@@ -59,18 +77,14 @@ namespace LaserSlice.Gameplay
 
             if (hasCut)
             {
-                // Changing a collider does not wake what was resting on it.
-                foreach (var piece in _pieces)
-                {
-                    piece.Body.WakeUp();
-                }
+                WakeAll();
             }
 
             return hasCut;
         }
 
-        // Forgets every piece and returns the fragments to the pool. Toys placed in the scene stay where they
-        // are; they are the level's to remove.
+        // Removes the level, forgets every piece and returns the fragments to the pool. Toys placed straight in
+        // the scene stay where they are.
         public void Clear()
         {
             foreach (var fragment in _fragments)
@@ -81,6 +95,71 @@ namespace LaserSlice.Gameplay
 
             _fragments.Clear();
             _pieces.Clear();
+            if (_level == null)
+            {
+                return;
+            }
+
+            // Its colliders go at once; Destroy only takes effect at the end of the frame.
+            _level.gameObject.SetActive(false);
+            if (Application.isPlaying)
+            {
+                Destroy(_level.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(_level.gameObject);
+            }
+
+            _level = null;
+        }
+
+        // Retires every piece that is below the collection line, and returns their share of the level.
+        public float Collect()
+        {
+            var collected = 0f;
+            var hasRetired = false;
+            for (var i = _pieces.Count - 1; i >= 0; i--)
+            {
+                var piece = _pieces[i];
+                if (piece.Body.worldCenterOfMass.y >= COLLECTION_LINE_Y)
+                {
+                    continue;
+                }
+
+                collected += piece.Contribution;
+                hasRetired = true;
+                _pieces.RemoveAt(i);
+                piece.gameObject.SetActive(false);
+                if (_fragments.Remove(piece))
+                {
+                    _spares.Push(piece);
+                }
+            }
+
+            if (hasRetired)
+            {
+                WakeAll();
+            }
+
+            return collected;
+        }
+
+        // True when no piece is moving faster than the rest speeds.
+        public bool IsSettled()
+        {
+            foreach (var piece in _pieces)
+            {
+                var body = piece.Body;
+                if (!body.IsSleeping()
+                    && (body.linearVelocity.magnitude > _settings.RestLinearSpeed
+                        || body.angularVelocity.magnitude * Mathf.Rad2Deg > _settings.RestAngularSpeed))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private bool TryCut(CuttableBody piece, Vector2 start, Vector2 end)
@@ -99,6 +178,7 @@ namespace LaserSlice.Gameplay
             var centre = body.worldCenterOfMass;
 
             // The parent becomes the first piece.
+            var firstFragment = _pieces.Count;
             for (var i = 1; i < _shapes.Count; i++)
             {
                 var fragment = TakeFragment(piece);
@@ -109,13 +189,58 @@ namespace LaserSlice.Gameplay
 
             piece.SetShape(_shapes[0]);
             SetMotion(body, velocity, spin, centre);
+            SplitContribution(piece, firstFragment);
             return true;
+        }
+
+        // Every toy's share of the level is its share of the starting area.
+        private void ShareOutProgress()
+        {
+            var total = 0f;
+            foreach (var piece in _pieces)
+            {
+                total += piece.Area;
+            }
+
+            foreach (var piece in _pieces)
+            {
+                piece.Contribution = piece.Area / total;
+            }
+        }
+
+        // The pieces of a split share what the parent was worth, by area. The parent takes the remainder, so
+        // that nothing is gained or lost.
+        private void SplitContribution(CuttableBody parent, int firstFragment)
+        {
+            var area = parent.Area;
+            for (var i = firstFragment; i < _pieces.Count; i++)
+            {
+                area += _pieces[i].Area;
+            }
+
+            var remainder = parent.Contribution;
+            for (var i = firstFragment; i < _pieces.Count; i++)
+            {
+                _pieces[i].Contribution = parent.Contribution * _pieces[i].Area / area;
+                remainder -= _pieces[i].Contribution;
+            }
+
+            parent.Contribution = remainder;
+        }
+
+        // Changing or removing a collider does not wake what was resting on it.
+        private void WakeAll()
+        {
+            foreach (var piece in _pieces)
+            {
+                piece.Body.WakeUp();
+            }
         }
 
         // Made ahead of time, so that a cut creates no objects.
         private void FillPool()
         {
-            for (var i = _pieces.Count; i < _settings.LivePieceBudget; i++)
+            for (var i = 0; i < _settings.LivePieceBudget; i++)
             {
                 _spares.Push(CreateFragment());
             }

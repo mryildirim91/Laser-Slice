@@ -565,6 +565,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaserSlice.Gameplay.GameController
   _pieceField: {fileID: 331657564}
   _laserBeam: {fileID: 449641943}
+  _cutInput: {fileID: 713449376}
+  _settings: {fileID: 11400000, guid: 85cd0c4a8c2714aec994ab426823c74f, type: 2}
+  _levels: []
+  _statusText: {fileID: 0}
 --- !u!4 &331657563
 Transform:
   m_ObjectHideFlags: 0
