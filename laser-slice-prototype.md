@@ -4,11 +4,11 @@
 **Working title** · Laser Slice  
 **Format** · Portrait mobile physics puzzle  
 **Team and estimate** · Two Unity developers, 8–10 working days for the first playable build  
-**Scope** · One workshop theme, three cuttable object templates, and six short levels
+**Scope** · One low-poly toy workshop, three cuttable object templates, and six short levels
 
 ## 1. Game concept
 
-The player draws a laser line across a front-facing pile of toys and craft objects. Anything cleanly split by the line becomes independent physical pieces. Gravity pulls those pieces down through a field of fixed pegs and ramps. Cutting away a large piece can also remove the support beneath smaller, intact objects and send the entire pile tumbling.
+The player draws a laser line across a pile of alphabet blocks, rubber ducks, and toy wagons. Each toy the line splits becomes two independent pieces. Gravity pulls those pieces down through a field of fixed pegs and ramps. Cutting a wagon can also remove the support beneath a stack of intact blocks and send the entire pile tumbling.
 
 Each level gives the player a limited number of cuts and a collection target. The main decision is **where to cut so that the resulting pieces can pass through the gaps below**. A cut near the middle may leave two chunks too wide to pass. A diagonal cut can create a wedge that turns as it falls and clears the opening.
 
@@ -16,19 +16,27 @@ The first playable build should test whether players can predict this difference
 
 ## 2. What the player sees
 
-The camera looks straight at a vertical workshop board. The board has a fixed orientation and fills the portrait play area. Rounded surfaces, visible cut faces, contact shadows, and lighting make the objects feel three-dimensional. All collisions and movement take place on one 2D plane.
+The camera looks straight at a vertical workshop board that fills the portrait play area. **Low-Poly_Mega_Pack** sets the visual style. Keep the toys' faceted surfaces, bold color regions, and recognizable markings. Shallow depth, contact shadows, and visible cut edges give the pieces volume. All movement and collisions take place on one 2D plane.
 
 | Screen area | What it shows |
 | --- | --- |
 | Top | Remaining cuts on the left, level number in the center, pause on the right |
-| Upper board | One large, recognizable object supporting a loose pile of smaller pieces |
+| Upper board | A single toy in the opening levels, then stacks of toys with visible points of support |
 | Middle board | Fixed pegs and staggered ramps. Open gaps show the routes pieces can take. |
 | Bottom of board | A visible collection slot spanning the playable width |
 | Bottom HUD | Collected percentage, with a target marker when the objective is below 100% |
 
-**Visual reference for the first scene.** A yellow foam duck sits above purple ramps and a round peg. Small blocks and spools rest against its body. A pink diagonal beam cuts the duck. One yellow wedge has just separated, another piece is lower on the board, and a small block is already falling through the opening. The foam interior is lighter than the outer surface so the cut reads clearly during motion. The laser effect follows the player's drawn line. The emitter in the concept illustration is a visual detail.
+### Workshop assets
 
-[Open the original phone concept](</Users/mehmetridvanyildirim/.codex/generated_images/01a29a20-f453-7c11-9114-7f0d29ce1550/exec-75e1dc67-afed-4f34-8b64-886809df5eef.png>)
+Use the [Toys](Assets/Low-Poly_Mega_Pack/Prefabs/Toys-Low_Poly_Big_Pack/) and [Tools](Assets/Low-Poly_Mega_Pack/Prefabs/Tools-Low_Poly_Big_Pack/) prefabs as the source art. The first three rows define the complete set of cuttable templates.
+
+| Role | Source prefabs | How to use them |
+| --- | --- | --- |
+| Block | `cube_ABCDFE`, `cube_567890` | Face a letter or number toward the camera. Use the same square outline for the large tutorial block and smaller stackable blocks. |
+| Duck | `duckRubber` | Show the duck in profile so the bill and eye are easy to read. Keep the belly broad enough to bridge two pegs. |
+| Wagon | `trainTrailer_1` | Show the wagon from the side. Give it a wide, flat top for stacking blocks. Keep wheel details within the body outline so they cannot snag on pegs. |
+| Fixed hardware | `bolt`, `hex_nut` | Mount on peg faces and ramp ends. Build the ramps, pegs, board, and collection slot from simple faceted shapes sized to the intended gaps. |
+| Workshop scenery | `wooden_toolbox`, `hammer`, `paint_brush`, `cable_reel` | Place a few tools along the outer frame, clear of the playfield. Scenery has no collisions and contributes no area. |
 
 ## 3. Controls and the play loop
 
@@ -75,14 +83,14 @@ Each layout should have a documented intended route and room for alternative val
 
 | Level | Setup | What it teaches | Cuts | Target |
 | --- | --- | --- | ---: | ---: |
-| 1 · First Cut | A foam block rests across a single opening. The first stroke has a visible guide. | Split a recognizable body and watch both pieces fall. | 3 | 100% |
-| 2 · The Wedge | A large foam duck rests between two fixed pegs. | A centered cut can leave a wide chunk. A shallow diagonal can create a wedge that turns through the gap. | 4 | 95% |
-| 3 · Clear the Support | Smaller blocks rest on a broad wooden toy. A side opening is visible beneath it. | Cutting one supporting body can free several intact objects at once. | 4 | 90% |
-| 4 · Workshop Drop | The duck supports blocks and spools above staggered ramps and a center peg. | Read both the first fall and the route after a collision. | 6 | 90% |
-| 5 · Jam | A rounded toy and a rectangular block can wedge against the same ramp. | Make a follow-up cut after the first fragments settle in an awkward position. | 5 | 90% |
-| 6 · One Line | Two large bodies overlap visually along a useful diagonal, with smaller objects above them. | Hit several bodies with one cut and choose which side of the pile opens first. | 5 | 95% |
+| 1 · First Cut | A large alphabet block bridges a single opening. A guide shows a vertical stroke through its center. | Split the block and watch both halves tip into the gap. | 3 | 100% |
+| 2 · The Wedge | A rubber duck rests across two fixed pegs. | Compare a centered cut with a shallow diagonal through the belly that creates a wedge narrow enough to turn through the gap. | 4 | 95% |
+| 3 · Clear the Support | A wagon carries small number blocks above a side opening. | Cut the loaded end of the wagon to release several intact blocks. | 4 | 90% |
+| 4 · Workshop Drop | Small letter and number blocks rest on the duck's back above staggered ramps and a center peg. | Predict which pieces will clear the peg after sliding off the first ramp. | 6 | 90% |
+| 5 · Jam | A duck and a large alphabet block can wedge against the same ramp. | Re-cut the trapped piece to free the other toy. | 5 | 90% |
+| 6 · One Line | A duck and a loaded wagon sit on separate supports. One diagonal crosses both bodies. | Split both toys with one stroke and choose which side of the pile opens first. | 5 | 95% |
 
-Use a rounded foam block, a duck silhouette, and a wooden toy shape as the three primary cuttable templates. Small filler objects can reuse the block template at different sizes and proportions. Build variants by changing the layout, obstacle spacing, starting orientation, and supported load.
+Vary block size, exposed markings, obstacle spacing, starting orientation, and supported load. Check that each stack stays in place during the initial settle and that the player can see the intended opening before aiming.
 
 ## 6. Unity implementation
 
@@ -90,11 +98,20 @@ Use a rounded foam block, a duck silhouette, and a wooden toy shape as the three
 
 Use one portrait gameplay scene with an orthographic camera. Define the board and its collision boundaries in world units. Fit the whole playable width on supported phone aspect ratios and keep HUD controls inside the safe area. Level data should capture starting object templates, transforms, obstacles, move budget, collection target, and optional first-cut guide. A developer should be able to author a new layout by editing level data and placing obstacles.
 
-Use dynamic 2D rigid bodies for objects and fragments, and static colliders for pegs, ramps, and side boundaries. The collection line sits below the final obstacles. Keep the entire bottom route visible above the HUD. Arrange the initial positions with enough clearance to avoid unstable overlap when the level starts.
+Use a dynamic `Rigidbody2D` and a `PolygonCollider2D` for each toy and fragment. Use static 2D colliders for pegs, ramps, and side boundaries. The collection line sits below the final obstacles. Keep the entire bottom route visible above the HUD. Arrange the initial positions with enough clearance to avoid unstable overlap when the level starts.
+
+### Preparing the pack for cutting
+
+Keep the imported assets unchanged. Create separate gameplay prefabs outside `Assets/Low-Poly_Mega_Pack`. The source toys include a 3D `Rigidbody` and `MeshCollider`. Leave those components out of the gameplay prefabs, including their children. Use only the visual parts of the tool prefabs for hardware and scenery.
+
+1. Choose the view in the asset table and capture each toy's appearance in the Editor using the pack's [URP material](Assets/Low-Poly_Mega_Pack/Materials/Atlas_Warcool_v2.mat). Keep the lighting consistent across the set.
+2. Author a **convex 2D outline** for each template. Adapt the artwork to fill that outline, simplifying deep recesses around the duck's neck and wagon wheels. Check that a block resting on the duck's back appears to touch it. An empty area should never look cuttable or support a floating toy.
+3. Build a shallow mesh from the outline and map the prepared artwork onto its front face. Store the mapping in the original toy's local coordinates. Use the same outline for collisions, cut tests, and area accounting.
+4. On each split, rebuild both pieces from their clipped outlines. Preserve the original artwork coordinates so a cut through a letter leaves the correct portion on each half. Give new cut edges a narrow, contrasting bevel visible from the front. Keep earlier cut edges visible when a piece is cut again.
 
 ### Cutting one or more bodies
 
-For the first build, author cuttable collision shapes as **convex polygons**. Approximate the duck with a clear convex gameplay hull and a decorative silhouette. Keep visual overhangs small enough that the player can judge where the laser will connect. Build a first pass with simple blocks and wedges, then validate the characterful shapes.
+Validate the split on a single alphabet block before testing the duck and wagon. Apply the same rules to all three templates and their fragments.
 
 1. Convert the touch segment into board coordinates. On the next simulation update, take a snapshot of the intersected bodies and resolve the stroke against their current transforms.
 2. For each candidate, check that the finite segment crosses the polygon cleanly twice. Clip the polygon against the cut line to compute the two resulting outlines. Reject cuts that yield invalid shapes or fragments below the minimum area or thickness.
@@ -121,14 +138,14 @@ On retry, restore from the original level definition and clear all runtime piece
 
 | Event | Feedback |
 | --- | --- |
-| Aiming | Thin pink line with a bright endpoint. The preview stays legible over both light and dark objects. |
+| Aiming | Thin bright beam with a dark outline and a distinct endpoint. The preview stays legible over both light and dark objects. |
 | Confirmed cut | Brief laser flash, one short sound, optional light haptic, and a clearly visible new cut face |
 | Collision | Short material-dependent contact sound and modest bounce. Group rapid contacts so cascades stay readable and comfortable. |
 | Landing in the collector | Small burst at the bottom, progress tick, and a stronger response when many pieces arrive together |
 | Failed gesture | Brief dim line and subtle feedback. The move count stays unchanged if nothing splits. |
 | Goal reached | The board remains visible long enough to see the result, followed by a small completion panel |
 
-Use the concept's yellow foam, pink laser, dark-purple obstacles, and cyan collector as the first visual palette. Fixed elements should look bolted down. Movable objects should have clearer outlines and more saturated colors. Keep decoration near the board edges so it does not resemble a physical obstacle.
+Take the toy colors from the pack's shared atlas. Use a muted board and darker hardware so the movable toys stand out. Pick the beam and collector accents after checking them against all three toys at phone size. The beam follows the drawn segment exactly. Highlight the full collection slot when a piece crosses it.
 
 ## 8. Scope and delivery plan
 
@@ -136,14 +153,16 @@ The first build includes aim, slice, physics, collection, six levels, pause, ret
 
 | Working days | Developer A | Developer B | Shared checkpoint |
 | --- | --- | --- | --- |
-| 1–2 | Touch input, cut preview, convex split on a test block | Board, camera, fixed obstacles, collector | Cut one shape and see both pieces reach the collector on a phone. |
-| 3–5 | Repeat cuts, starting mass, move rules, scoring, retry | Object templates, first layouts, split and collection feedback | Play the block, duck, and support-release levels from start to finish. |
+| 1–2 | Touch input, cut preview, convex split on a test block | Prepare the alphabet block, board, camera, fixed obstacles, and collector | Cut through a letter on a phone and follow both halves into the collector. |
+| 3–5 | Repeat cuts, starting mass, move rules, scoring, retry | Prepare the duck and wagon, first layouts, split and collection feedback | Play the block, duck, and support-release levels from start to finish. |
 | 6–8 | Edge cases, final-cut settlement, frame profiling | Finish six layouts, tutorial and HUD, feedback polish | Test the complete sequence on a target phone. |
 | 9–10 if needed | Fix cut or accounting issues | Tune geometry, readability, and device layout | Run an observed playtest and record findings. |
 
 ## 9. Acceptance criteria
 
 - A clean stroke through one object makes two separate visible pieces. Both move and collide naturally.
+- All three toys remain recognizable at phone size. A second cut preserves the placement of markings and earlier cut edges. No duplicate toy remains behind the fragments.
+- Blocks visibly touch their supports. A stroke through empty space beside the duck's neck or wagon wheels costs zero moves.
 - One valid stroke through two eligible objects splits both and costs exactly one move. A partial, tangent, empty, or HUD-originating gesture costs zero.
 - Removing a supporting piece causes nearby intact objects to fall through physics. The player can re-cut a fragment lodged on a peg.
 - Collection increases only when material reaches the bottom. Repeated slicing, particles, and duplicate detection never add extra progress.
