@@ -27,7 +27,13 @@ for file in "${files[@]}"; do
   code=$(sed 's|//.*||' "$file") # ignore line comments, keep line numbers
   match() { grep -nE "$1" <<<"$code"; }
 
-  report "$file" "$(match '\b(IEnumerator|StartCoroutine)\b')" "No coroutines: use UniTask"
+  # [UnityTest] methods have to return IEnumerator, so tests may name it.
+  coroutine='\b(IEnumerator|StartCoroutine)\b'
+  case "$file" in
+    *Assets/Tests/*) coroutine='\bStartCoroutine\b' ;;
+  esac
+
+  report "$file" "$(match "$coroutine")" "No coroutines: use UniTask"
   report "$file" "$(match '\bFindObjects?OfType\b')" "No FindObjectOfType: use an inspector reference or Init(args)"
   report "$file" "$(match '\bSendMessage(Upwards)?\(')" "No SendMessage: call the method directly"
   report "$file" "$(match '\bResources\.Load')" "Never use Resources.Load"
