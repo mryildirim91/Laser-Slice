@@ -18,6 +18,8 @@ namespace LaserSlice.Gameplay
         [SerializeField, Min(0f)] private float _cutEdgeBandWidth = 0.08f;
         [SerializeField] private PhysicsMaterial _pieceMaterial;
         [SerializeField, Min(0.1f)] private float _maximumPushOutSpeed = 1f;
+        [Tooltip("A piece with less energy than this falls asleep. Unity's 0.005 leaves piles of fragments creeping.")]
+        [SerializeField, Min(0f)] private float _sleepThreshold = 0.05f;
 
         [Header("Settling")]
         [Tooltip("Physics runs for this long after a level loads before input is accepted.")]
@@ -38,6 +40,7 @@ namespace LaserSlice.Gameplay
         public float CutEdgeBandWidth => _cutEdgeBandWidth;
         public PhysicsMaterial PieceMaterial => _pieceMaterial;
         public float MaximumPushOutSpeed => _maximumPushOutSpeed;
+        public float SleepThreshold => _sleepThreshold;
         public float ReadySettleSeconds => _readySettleSeconds;
         public float RestLinearSpeed => _restLinearSpeed;
         public float RestAngularSpeed => _restAngularSpeed;

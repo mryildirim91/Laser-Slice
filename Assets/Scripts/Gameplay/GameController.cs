@@ -7,6 +7,7 @@ namespace LaserSlice.Gameplay
         private const int TARGET_FRAME_RATE = 60;
 
         [SerializeField] private PieceField _pieceField;
+        [SerializeField] private LaserBeam _laserBeam;
 
         private bool _hasPendingCut;
         private Vector2 _cutStart;
@@ -17,9 +18,9 @@ namespace LaserSlice.Gameplay
             // Mobile defaults to 30 fps.
             Application.targetFrameRate = TARGET_FRAME_RATE;
 
-            if (_pieceField == null)
+            if (_pieceField == null || _laserBeam == null)
             {
-                Debug.LogError($"{name}: Piece Field is not assigned.", this);
+                Debug.LogError($"{name}: Piece Field and Laser Beam must be assigned.", this);
                 enabled = false;
             }
         }
@@ -34,10 +35,19 @@ namespace LaserSlice.Gameplay
         // Cuts are applied between physics steps, never in the middle of a frame.
         private void FixedUpdate()
         {
-            if (_hasPendingCut)
+            if (!_hasPendingCut)
             {
-                _hasPendingCut = false;
-                _pieceField.Cut(_cutStart, _cutEnd);
+                return;
+            }
+
+            _hasPendingCut = false;
+            if (_pieceField.Cut(_cutStart, _cutEnd))
+            {
+                _laserBeam.Flash(_cutStart, _cutEnd);
+            }
+            else
+            {
+                _laserBeam.Dim(_cutStart, _cutEnd);
             }
         }
     }

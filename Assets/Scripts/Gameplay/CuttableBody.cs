@@ -82,6 +82,7 @@ namespace LaserSlice.Gameplay
             Body.interpolation = RigidbodyInterpolation.Interpolate;
             // A new collider can overlap a neighbour, which would otherwise fire it away.
             Body.maxDepenetrationVelocity = settings.MaximumPushOutSpeed;
+            Body.sleepThreshold = settings.SleepThreshold;
         }
 
         private void SetColliderAndMass(Mesh mesh)

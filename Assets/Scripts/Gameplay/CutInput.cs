@@ -6,29 +6,21 @@ namespace LaserSlice.Gameplay
     // Sits on a full-screen UI panel behind the HUD and turns a drag into a board-space segment.
     public class CutInput : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
-        // In front of the toys, which keep their full depth.
-        private const float PREVIEW_Z = -4f;
-
         [SerializeField] private GameController _gameController;
         [SerializeField] private SliceSettings _settings;
         [SerializeField] private Camera _camera;
-        [SerializeField] private LineRenderer _previewLine;
+        [SerializeField] private LaserBeam _laserBeam;
 
         private int? _pointerId;
         private Vector2 _startScreenPosition;
 
         private void Awake()
         {
-            if (_gameController == null || _settings == null || _camera == null || _previewLine == null)
+            if (_gameController == null || _settings == null || _camera == null || _laserBeam == null)
             {
-                Debug.LogError($"{name}: Game Controller, Settings, Camera and Preview Line must be assigned.", this);
+                Debug.LogError($"{name}: Game Controller, Settings, Camera and Laser Beam must be assigned.", this);
                 enabled = false;
-                return;
             }
-
-            _previewLine.useWorldSpace = true;
-            _previewLine.positionCount = 2;
-            _previewLine.enabled = false;
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -41,17 +33,14 @@ namespace LaserSlice.Gameplay
 
             _pointerId = eventData.pointerId;
             _startScreenPosition = eventData.position;
-            var start = ToPreviewPoint(eventData.position);
-            _previewLine.SetPosition(0, start);
-            _previewLine.SetPosition(1, start);
-            _previewLine.enabled = true;
+            ShowPreview(eventData.position);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
             if (eventData.pointerId == _pointerId)
             {
-                _previewLine.SetPosition(1, ToPreviewPoint(eventData.position));
+                ShowPreview(eventData.position);
             }
         }
 
@@ -62,12 +51,18 @@ namespace LaserSlice.Gameplay
                 return;
             }
 
-            Cancel();
+            _pointerId = null;
 
+            var start = ToBoardPoint(_startScreenPosition);
+            var end = ToBoardPoint(eventData.position);
             var minimumDrag = _settings.MinimumDragScreenFraction * Screen.width;
             if (Vector2.Distance(_startScreenPosition, eventData.position) >= minimumDrag)
             {
-                _gameController.RequestCut(ToPreviewPoint(_startScreenPosition), ToPreviewPoint(eventData.position));
+                _gameController.RequestCut(start, end);
+            }
+            else
+            {
+                _laserBeam.Dim(start, end);
             }
         }
 
@@ -80,20 +75,21 @@ namespace LaserSlice.Gameplay
             }
         }
 
-        private void Cancel()
+        // Drops the gesture in progress without cutting.
+        public void Cancel()
         {
             _pointerId = null;
-            if (_previewLine != null)
+            if (_laserBeam != null)
             {
-                _previewLine.enabled = false;
+                _laserBeam.Hide();
             }
         }
 
-        private Vector3 ToPreviewPoint(Vector2 screenPosition)
+        private void ShowPreview(Vector2 screenPosition)
         {
-            var point = _camera.ScreenToWorldPoint(screenPosition);
-            point.z = PREVIEW_Z;
-            return point;
+            _laserBeam.ShowPreview(ToBoardPoint(_startScreenPosition), ToBoardPoint(screenPosition));
         }
+
+        private Vector2 ToBoardPoint(Vector2 screenPosition) => _camera.ScreenToWorldPoint(screenPosition);
     }
 }

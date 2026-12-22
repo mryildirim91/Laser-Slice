@@ -44,11 +44,14 @@ namespace LaserSlice.Tests.Editor
         [TearDown]
         public void TearDown()
         {
-            foreach (var piece in _field.Pieces)
+            var pieces = new HashSet<CuttableBody>(_field.Pieces);
+            // Pooled fragments are not among the live pieces.
+            pieces.UnionWith(_field.GetComponentsInChildren<CuttableBody>(true));
+            foreach (var piece in pieces)
             {
                 var mesh = piece.GetComponent<MeshFilter>().sharedMesh;
                 // The pack's own meshes must survive.
-                if (!AssetDatabase.Contains(mesh))
+                if (mesh != null && !AssetDatabase.Contains(mesh))
                 {
                     Object.DestroyImmediate(mesh);
                 }
@@ -179,6 +182,190 @@ namespace LaserSlice.Tests.Editor
             Assert.IsFalse(CutVertically(0f, 0f));
 
             Assert.AreEqual(1, _field.Pieces.Count);
+        }
+
+        [Test]
+        public void StrokeThroughThreeToys_CutsAllThree()
+        {
+            AddBlock(new Vector2(-3f, 0f), 1.1f);
+            AddBlock(Vector2.zero, 1.1f);
+            AddBlock(new Vector2(3f, 0f), 1.1f);
+
+            Assert.IsTrue(_field.Cut(new Vector2(-6f, 0f), new Vector2(6f, 0f)));
+
+            Assert.AreEqual(6, _field.Pieces.Count);
+        }
+
+        [Test]
+        public void ClearedFragments_AreUsedAgain()
+        {
+            AddBlock(Vector2.zero);
+            Assert.IsTrue(CutVertically(0f, 0f));
+            var fragment = _field.Pieces[1];
+
+            _field.Clear();
+
+            Assert.IsEmpty(_field.Pieces);
+            Assert.IsFalse(fragment.gameObject.activeSelf);
+
+            var block = AddBlock(new Vector2(4f, 2f), 1.1f);
+            Assert.IsTrue(CutVertically(4f, 2f));
+
+            Assert.AreSame(fragment, _field.Pieces[1]);
+            Assert.IsTrue(fragment.gameObject.activeSelf);
+            Assert.Less(Vector3.Distance(block.Body.position, fragment.Body.position), 0.001f);
+            Assert.AreEqual(block.Body.mass, fragment.Body.mass, block.Body.mass * 0.02f);
+            Assert.AreEqual(Vector3.zero, fragment.Body.linearVelocity);
+        }
+
+        // A dozen level toys on a walled floor, sliced at random, several times over.
+        [Test]
+        public void TwoHundredRandomCuts_StayInBudgetAndComeToRest()
+        {
+            AddWalls();
+            var random = new System.Random(1);
+            var budget = _settings.LivePieceBudget;
+            var slowest = 0.0;
+            var cuts = 0;
+            var most = 0;
+            var watch = new System.Diagnostics.Stopwatch();
+            for (var round = 0; round < 5; round++)
+            {
+                AddToyPile();
+                Simulate(2f);
+                for (var stroke = 0; stroke < 40; stroke++)
+                {
+                    // Through a random piece, at a random angle.
+                    var target = _field.Pieces[random.Next(_field.Pieces.Count)].Body.worldCenterOfMass;
+                    var angle = (float)random.NextDouble() * Mathf.PI * 2f;
+                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+
+                    watch.Restart();
+                    var hasCut = _field.Cut((Vector2)target - direction * 12f, (Vector2)target + direction * 12f);
+                    watch.Stop();
+
+                    if (hasCut)
+                    {
+                        cuts++;
+                        slowest = System.Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+                    }
+
+                    most = Mathf.Max(most, _field.Pieces.Count);
+                    Assert.LessOrEqual(_field.Pieces.Count, budget);
+                    Simulate(0.2f);
+                }
+
+                AssertComesToRest(round);
+                RemoveToys();
+            }
+
+            TestContext.WriteLine($"{cuts} of 200 strokes cut, {most} pieces at most, slowest {slowest:F1} ms");
+            Assert.Greater(cuts, 50);
+        }
+
+        // Rest as the level rules will judge it, within their time limit.
+        private void AssertComesToRest(int round)
+        {
+            var moving = 0;
+            for (var second = 0; second < _settings.SettleTimeoutSeconds; second++)
+            {
+                Simulate(1f);
+                moving = 0;
+                foreach (var piece in _field.Pieces)
+                {
+                    var position = piece.Body.position;
+                    Assert.Less(Mathf.Abs(position.x), 7f, $"Round {round}: a piece was fired through a wall");
+                    Assert.Greater(position.y, -3f, $"Round {round}: a piece was fired through the floor");
+                    if (!piece.Body.IsSleeping()
+                        && (piece.Body.linearVelocity.magnitude > _settings.RestLinearSpeed
+                            || piece.Body.angularVelocity.magnitude * Mathf.Rad2Deg > _settings.RestAngularSpeed))
+                    {
+                        moving++;
+                    }
+                }
+
+                if (moving == 0)
+                {
+                    return;
+                }
+            }
+
+            Assert.Fail($"Round {round}: {moving} of {_field.Pieces.Count} pieces never came to rest");
+        }
+
+        private void AddToyPile()
+        {
+            var toys = new[]
+            {
+                "Block_A", "Duck", "Block_0",
+                "Wagon", "Block_A", "Duck",
+                "Block_0", "Block_A", "Wagon",
+                "Duck", "Block_0", "Block_A"
+            };
+            for (var i = 0; i < toys.Length; i++)
+            {
+                AddLevelToy(toys[i], 2.2f, new Vector2((i % 3 - 1) * 3f, 1.5f + i / 3 * 2.7f));
+            }
+
+            Physics.SyncTransforms();
+            _field.InitializePieces();
+        }
+
+        // A toy prefab as a level places it, shrunk or grown to the given width.
+        private void AddLevelToy(string name, float width, Vector2 centre)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Toys/{name}.prefab");
+            var root = Object.Instantiate(prefab);
+            SceneManager.MoveGameObjectToScene(root, _scene);
+            var piece = root.GetComponentInChildren<CuttableBody>();
+            var renderer = piece.GetComponent<MeshRenderer>();
+            root.transform.localScale *= width / renderer.bounds.size.x;
+            var offset = (Vector3)centre - renderer.bounds.center;
+            root.transform.position += new Vector3(offset.x, offset.y, 0f);
+            SetField("_pieces", pieces =>
+            {
+                pieces.arraySize++;
+                pieces.GetArrayElementAtIndex(pieces.arraySize - 1).objectReferenceValue = piece;
+            });
+        }
+
+        // What a level change will do: the fragments go back to the pool and the placed toys are destroyed.
+        private void RemoveToys()
+        {
+            var placed = new List<CuttableBody>();
+            foreach (var piece in _field.Pieces)
+            {
+                if (piece.transform.parent != _field.transform)
+                {
+                    placed.Add(piece);
+                }
+            }
+
+            _field.Clear();
+            foreach (var piece in placed)
+            {
+                var mesh = piece.GetComponent<MeshFilter>().sharedMesh;
+                if (!AssetDatabase.Contains(mesh))
+                {
+                    Object.DestroyImmediate(mesh);
+                }
+
+                Object.DestroyImmediate(piece.transform.root.gameObject);
+            }
+        }
+
+        private void AddWalls()
+        {
+            AddBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(12f, 1f, 6f));
+            AddBox("Left Wall", new Vector3(-5.5f, 20f, 0f), new Vector3(1f, 42f, 6f));
+            AddBox("Right Wall", new Vector3(5.5f, 20f, 0f), new Vector3(1f, 42f, 6f));
+        }
+
+        private void AddBox(string name, Vector3 position, Vector3 size)
+        {
+            var box = CreateObject(name, position);
+            box.layer = LayerMask.NameToLayer("Hardware");
+            box.AddComponent<BoxCollider>().size = size;
         }
 
         // The acceptance strokes. The duck is centred on the origin, tail to the left.
@@ -345,11 +532,5 @@ namespace LaserSlice.Tests.Editor
             });
         }
 
-        private void AddFloor()
-        {
-            var floor = CreateObject("Floor", new Vector3(0f, -0.5f, 0f));
-            floor.layer = LayerMask.NameToLayer("Hardware");
-            floor.AddComponent<BoxCollider>().size = new Vector3(20f, 1f, 4f);
-        }
     }
 }

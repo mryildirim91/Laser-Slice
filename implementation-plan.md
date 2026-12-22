@@ -520,7 +520,16 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** 3D physics differs from the flat simulation behind Finding A.
 - **Effort:** Claude ~20–30 min, you ~half a day.
 
-### Phase 5 — Complete slicing system
+### Phase 5 — Complete slicing system (built and checked in the Editor; phone check open)
+
+**Status (2026-12-22)**
+- Built: fragment pool with `PieceField.Clear()`, `LaserBeam`, `CutInput.Cancel()` for pause to call (Phase 6). 35 Edit Mode tests pass.
+- `LaserBeam` is wired into `Game.unity`, and `Assets/Scenes/Stress.unity` holds 12 toys on a floor (not in the build list).
+- In Play Mode, with simulated touches: preview, cut flash and grey fade showed; 60 random strokes filled the 48-piece budget and the pile came to rest within 12 s. One Editor GUI error appeared in the console, not from project code.
+- Open: the same checks by hand and on a phone.
+- Cut fragments kept creeping at Unity's sleep threshold of 0.005. It is now 0.05 (`SliceSettings`), and five random-cut piles came to rest within 2 s. Watch for a piece that freezes while only just starting to tip.
+- Cut time over the 8 ms target: in a 48-piece pile in the Editor (Mac), strokes splitting 4–6 pieces took up to 17 ms, median 12 ms. Profile on the phone before optimising.
+- Started before the Phase 4b phone gate was passed.
 
 - **Objective:** robust multi-piece, repeated, bounded cutting.
 - **Prerequisites:** Phase 4b gate passed.

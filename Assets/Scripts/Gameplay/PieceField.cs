@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace LaserSlice.Gameplay
@@ -6,11 +7,16 @@ namespace LaserSlice.Gameplay
     // Owns the live pieces and splits them.
     public class PieceField : MonoBehaviour
     {
+        private static readonly ProfilerMarker CUT_MARKER = new("LaserSlice.Cut");
+
         [SerializeField] private SliceSettings _settings;
         [Tooltip("Toys already placed in the scene.")]
         [SerializeField] private List<CuttableBody> _pieces = new();
 
         private readonly List<PieceMesh> _shapes = new();
+        // Pooled fragments: those in play, and those waiting for a cut.
+        private readonly List<CuttableBody> _fragments = new();
+        private readonly Stack<CuttableBody> _spares = new();
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
 
@@ -25,6 +31,7 @@ namespace LaserSlice.Gameplay
             }
 
             InitializePieces();
+            FillPool();
         }
 
         public void InitializePieces()
@@ -41,6 +48,7 @@ namespace LaserSlice.Gameplay
         // Splits every piece the segment passes through. Returns false when nothing was split.
         public bool Cut(Vector2 start, Vector2 end)
         {
+            using var marker = CUT_MARKER.Auto();
             var hasCut = false;
             // Fragments made by this stroke wait for the next one.
             var count = _pieces.Count;
@@ -61,6 +69,20 @@ namespace LaserSlice.Gameplay
             return hasCut;
         }
 
+        // Forgets every piece and returns the fragments to the pool. Toys placed in the scene stay where they
+        // are; they are the level's to remove.
+        public void Clear()
+        {
+            foreach (var fragment in _fragments)
+            {
+                fragment.gameObject.SetActive(false);
+                _spares.Push(fragment);
+            }
+
+            _fragments.Clear();
+            _pieces.Clear();
+        }
+
         private bool TryCut(CuttableBody piece, Vector2 start, Vector2 end)
         {
             if (!MeshSlicer.Slice(piece.Shape, piece.ToBoard, start, end, _settings.MinimumFragmentArea,
@@ -79,7 +101,7 @@ namespace LaserSlice.Gameplay
             // The parent becomes the first piece.
             for (var i = 1; i < _shapes.Count; i++)
             {
-                var fragment = CreateFragment(piece);
+                var fragment = TakeFragment(piece);
                 fragment.Initialize(piece, _shapes[i]);
                 SetMotion(fragment.Body, velocity, spin, centre);
                 _pieces.Add(fragment);
@@ -90,17 +112,35 @@ namespace LaserSlice.Gameplay
             return true;
         }
 
-        private CuttableBody CreateFragment(CuttableBody parent)
+        // Made ahead of time, so that a cut creates no objects.
+        private void FillPool()
         {
-            // Placed by the body's pose, not the interpolated Transform.
-            var position = parent.Body.position;
-            var rotation = parent.Body.rotation;
-            var fragment = new GameObject(parent.name);
+            for (var i = _pieces.Count; i < _settings.LivePieceBudget; i++)
+            {
+                _spares.Push(CreateFragment());
+            }
+        }
+
+        private CuttableBody CreateFragment()
+        {
+            var fragment = new GameObject("Fragment");
             fragment.transform.SetParent(transform, false);
-            fragment.transform.SetPositionAndRotation(position, rotation);
+            var piece = fragment.AddComponent<CuttableBody>();
+            fragment.SetActive(false);
+            return piece;
+        }
+
+        private CuttableBody TakeFragment(CuttableBody parent)
+        {
+            var fragment = _spares.Count > 0 ? _spares.Pop() : CreateFragment();
+            _fragments.Add(fragment);
+            fragment.name = parent.name;
+            // Placed by the body's pose, not the interpolated Transform, and before it wakes up there.
+            fragment.transform.SetPositionAndRotation(parent.Body.position, parent.Body.rotation);
             // The field itself is not scaled.
             fragment.transform.localScale = parent.transform.lossyScale;
-            return fragment.AddComponent<CuttableBody>();
+            fragment.gameObject.SetActive(true);
+            return fragment;
         }
 
         // Each fragment carries on as that part of the parent was moving.
