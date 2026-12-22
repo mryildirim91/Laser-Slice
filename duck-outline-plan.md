@@ -1,5 +1,7 @@
 # Plan: a real-shaped outline for the duck
 
+> **Done, and partly out of date.** After this plan, pieces went back to showing the trimmed 3D model and the flat picture was removed. `implementation-plan.md` describes the current method.
+
 ## Goal
 
 The duck's outline follows its real shape, dents included. This removes the yellow wedges, stops blocks

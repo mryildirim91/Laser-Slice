@@ -125,6 +125,13 @@ A 4.4 × 2.3 wagon is roughly 70% of Level 3's material even with three small bl
 
 The baked picture was built first and left a fringe where the outline was wider than the toy, so pieces now show the trimmed model. Physics, scoring and tests did not change.
 
+**3D physics trial (not adopted; the plan still uses 2D physics).** The pack's duck and letter block were cut under 3D physics locked to the board plane, on branch `trial-3d-physics` (`Physics3DTest.unity`, `Trial3DCutter.cs`, Read/Write on for those two models).
+
+- Cuts worked. Loose parts were told apart by their bounding boxes, and one cut through the duck took about 7 ms in the Editor on a Mac.
+- The collision shape did not match the picture. The pack's duck collides with its own 76-triangle mesh, which at 3.8 wide sits 0.5–0.8 above the nape. A moving 3D body needs convex colliders, so cut pieces lose dents too.
+- Left out of the trial: cutting only the stretches a stroke reaches (it had to pass through every part), cut-edge lines, and weights by size.
+- Not tested: dragging by hand, or a phone.
+
 ---
 
 ## 4. Recommended architecture
