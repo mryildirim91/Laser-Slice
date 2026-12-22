@@ -2,7 +2,7 @@
 
 ## Context
 
-The repo holds a design spec (`laser-slice-prototype.md`), coding conventions, two asset packs and a Unity project. Phases 1–4 are built, with 2D physics. After the Phase 4 trial, **the game moved to 3D physics that cuts the toys' own models** (decided 2026-12-22). The next step is Phase 4b, which replaces the 2D cutting code. This plan takes the project to the six-level playable prototype, one phase per Claude Code session, without re-auditing the project each time.
+The repo holds a design spec (`laser-slice-prototype.md`), coding conventions, two asset packs and a Unity project. Phases 1–4 were built with 2D physics. After the Phase 4 trial, **the game moved to 3D physics that cuts the toys' own models** (decided 2026-12-22). Phase 4b replaced the 2D cutting code and is checked in the Editor; its phone check is still open. This plan takes the project to the six-level playable prototype, one phase per Claude Code session, without re-auditing the project each time.
 
 Slicing is the main technical risk, so it gets proven on a phone before the rest is built. Known problems the plan has to handle: centre cuts can lock into an arch, convex colliders bridge dents, the wagon has no wide flat top, and TextMeshPro resources were missing.
 
@@ -20,13 +20,15 @@ Slicing is the main technical risk, so it gets proven on a phone before the rest
 
 | Area | State |
 |---|---|
-| 3D cutting | A trial only: `Trial3DCutter.cs` and `Physics3DTest.unity` cut the pack's duck and letter block. Not connected to `GameController` or `CutInput` |
-| 2D code, to be replaced | `PieceField`, `CuttableBody`, `PolygonSlicer`, `FragmentMeshBuilder`, `CuttableTemplate`, `ToyArtworkBaker`. `Game.unity` and `ToyTest.unity` still run on it |
-| Kept from 2D | `GameController`, `CutInput`, `BoardCamera`, `SliceSettings` |
-| Physics setup | `Board`, `Peg` and `Ramp` prefabs and both physics materials are 2D |
-| Read/Write | On for `duckRubber` and `cube_ABCDFE`. Off for `cube_567890` and `trainTrailer_1` |
-| Tests | 34 Edit Mode tests, all for the 2D code |
-| Phone | No phone check recorded |
+| 3D cutting | Built in Phase 4b. `Game.unity` runs on it: block `A` on close-set pegs, a duck and a wagon on shelves |
+| Code | `GameController`, `CutInput`, `BoardCamera`, `SliceSettings`, `PieceField`, `CuttableBody`, `MeshSlicer`, `PieceMesh`, `CutEdgeBand`, `WagonModelTool` |
+| 2D code and trial | Removed, with their tests, scenes and assets |
+| Physics setup | `Board`, `Peg`, `Ramp`, both physics materials and the collision matrix are 3D |
+| Toy prefabs | `Block_A`, `Block_0`, `Duck` and `Wagon` variants in `Assets/Prefabs/Toys` |
+| Read/Write | On for `duckRubber`, `cube_ABCDFE` and `cube_567890`. Not needed for `trainTrailer_1`: the wagon is cut from `WagonModel.asset` |
+| Tests | 32 Edit Mode tests (`MeshSlicerTests`, `PieceFieldTests`) |
+| Checked | Play Mode with simulated touches |
+| Phone | No development build and no phone check yet |
 
 ### Project at planning time [V]
 
@@ -74,7 +76,7 @@ Every pack prefab is a root plus one child carrying `MeshFilter`, `MeshRenderer`
 
 ## 2. Technical feasibility assessment
 
-**Verdict: feasible.** A trial cut the pack's duck and letter block at run time under 3D physics locked to the board plane [V]. Open costs: convex colliders (Finding C), the full stroke rule, cut-edge lines, and speed on a phone.
+**Verdict: feasible.** The game cuts the pack's toys at run time under 3D physics locked to the board plane, so far in the Editor [V]. Open costs: convex colliders (Finding C) and speed on a phone.
 
 ### Finding A: centre cuts can lock into an arch [S]
 
@@ -87,7 +89,7 @@ When two halves tip *toward* each other, their top corners meet and they hold ea
 | Extra "push apart" impulse after the cut | No help, often worse |
 | **Two pegs at ±1/6 of block width or closer** | **Both halves cleared for all 7 cuts tried, at friction 0.05, 0.15 and 0.3** |
 
-**Layout rule** (from a flat simulation, not yet checked in 3D physics): put supports *inside* each half's centre of mass when a cut should clear, and *outside* when it should jam. Level 1 uses the first. Level 2 uses the second, which is exactly the "centred cut versus diagonal" lesson the spec wants. Confirm in Unity's 3D physics in Phase 4b.
+**Layout rule** (from a flat simulation, confirmed in Unity's 3D physics in Phase 4b: pegs at ±0.5 clear a 3.0 block for cuts at −0.3, 0 and +0.3, and pegs at ±1.2 jam a centre cut [V]): put supports *inside* each half's centre of mass when a cut should clear, and *outside* when it should jam. Level 1 uses the first. Level 2 uses the second, which is exactly the "centred cut versus diagonal" lesson the spec wants.
 
 ### Finding B: area scoring makes the big toy matter most
 
@@ -95,17 +97,21 @@ A 4.4 × 2.3 wagon is roughly 70% of Level 3's material even with three small bl
 
 ### Finding C: convex colliders bridge dents [V]
 
-In the trial the pack's duck collided with its own 76-triangle mesh, which at 3.8 wide sits 0.5–0.8 above the nape. A small block dropped on the duck slid off that slope. This is accepted with the 3D approach. If it spoils Level 4 or feels wrong in play, give a piece several convex colliders instead of one (not built).
+In the trial the pack's duck collided with its own 76-triangle mesh, which at 3.8 wide sits 0.5–0.8 above the nape. A small block dropped on the duck slid off that slope. The game now builds each hull from the drawn model, and the nape is still bridged. This is accepted with the 3D approach. If it spoils Level 4 or feels wrong in play, give a piece several convex colliders instead of one (not built).
+
+### Finding D: rotation locks follow the body's inertia axes [V]
+
+Unity applies a `Rigidbody`'s rotation locks along its principal axes of inertia, not the board's axes. A toy turned to show its side therefore cannot roll on the board and can tip toward the camera (the trial's duck did). `CuttableBody.LockToBoard` points one principal axis along the view axis and makes the inertia equal on all three. Any other body that must stay in the plane needs the same.
 
 ### Assumptions still to validate
 
 | Assumption | Where |
 |---|---|
-| 3D physics locked to the plane reproduces the arch and peg results | Phase 4b gate |
-| Cutting the duck is fast enough on a phone (about 7 ms in the Editor on a Mac) | Phase 4b gate |
+| 3D physics locked to the plane reproduces the arch and peg results | Confirmed in the Editor |
+| Cutting the duck is fast enough on a phone (about 3–5 ms in the Editor on a Mac) | Phase 4b gate |
 | Stacks of convex pieces stay still and do not pop apart | Phase 5 |
-| The duck and wagon read well at phone size | Phase 4b |
-| 3D physics can be stepped in an Editor test scene | Phase 4b; fallback is Play Mode |
+| The duck and wagon read well at phone size | Phase 4b gate |
+| 3D physics can be stepped in an Editor test scene | Confirmed: a preview scene has its own physics scene |
 | Cancelled touches do not arrive as a normal release | Phase 4b on device |
 | 60 fps on the chosen Android phone (**you need to name the device**) | Phases 4b and 11 |
 
@@ -130,6 +136,7 @@ In the trial the pack's duck collided with its own 76-triangle mesh, which at 3.
 | 13 | Hardware friction 0.05 with combine mode `Minimum`, toy-to-toy 0.4 | Pieces slide off ramps but stacks hold. Values need re-tuning in 3D |
 | 14 | **No asmdefs, no DI container, no event bus** | Per conventions |
 | 15 | No saved progress. A launch starts at Level 1 | Not in the spec |
+| 16 | Each body's inertia is equal on all axes, with a principal axis along the view axis | Keeps the rotation locks on the board's axes (Finding D) |
 
 ### 2D and 3D compared
 
@@ -137,12 +144,12 @@ In the trial the pack's duck collided with its own 76-triangle mesh, which at 3.
 |---|---|---|
 | Per toy | A baked model copy and outline | The pack's prefab, with Read/Write on |
 | Collision shape | Follows dents | Convex, dents bridged |
-| Work per cut | Trims the model to each outline | Clips and groups triangles; about 7 ms for the duck in the Editor |
-| Cut edges | Built | Not built yet |
-| Stroke rules | All built and tested | The trial only cuts when the stroke passes through every part it crosses |
-| Tests | 34 Edit Mode tests | None yet |
+| Work per cut | Trims the model to each outline | Clips and groups triangles; about 3–5 ms for the duck in the Editor |
+| Cut edges | Built | Built |
+| Stroke rules | All built and tested | All built and tested |
+| Tests | 34 Edit Mode tests (removed) | 32 Edit Mode tests |
 
-History: a flat baked picture came first and left a fringe, then 2D outlines with the trimmed model, then this. The 3D trial is `Trial3DCutter.cs`.
+History: a flat baked picture came first and left a fringe, then 2D outlines with the trimmed model, then this. The 2D code and the 3D trial were removed in Phase 4b.
 
 ---
 
@@ -155,9 +162,11 @@ Small, concrete classes. No interfaces: nothing has two implementations.
 | Class (namespace `LaserSlice.*`) | Type | Status | Responsibility |
 |---|---|---|---|
 | `Gameplay.GameController` | MonoBehaviour | Exists, extend | Level list, state, moves, progress, win/lose. Owns the one `FixedUpdate`. Calls HUD and effects directly |
-| `Gameplay.PieceField` | MonoBehaviour | Rework for 3D | Owns live pieces and the pool. `Load`, `Cut`, `Collect`, `IsSettled`, `Clear` |
-| `Gameplay.CuttableBody` | MonoBehaviour | Rework for 3D | One piece: mesh, contribution, `Rigidbody`, convex `MeshCollider` |
-| `Gameplay.MeshSlicer` | static | New, from the trial | Pure geometry: stroke test, clip, group loose parts, area, guards |
+| `Gameplay.PieceField` | MonoBehaviour | Exists, extend | Owns live pieces and, from Phase 5, the pool. `Load`, `Cut`, `Collect`, `IsSettled`, `Clear` |
+| `Gameplay.CuttableBody` | MonoBehaviour | Exists, extend | One piece: mesh, contribution, `Rigidbody`, convex `MeshCollider` |
+| `Gameplay.MeshSlicer` | static | Exists | Pure geometry: stroke test, clip, group loose parts, area, guards |
+| `Gameplay.PieceMesh` | class | Exists | A piece's triangles and the cut lines it remembers |
+| `Gameplay.CutEdgeBand` | static | Exists | Writes a fragment's mesh with its cut-edge bands |
 | `Gameplay.SliceSettings` | ScriptableObject | Exists, adjust | Tuning values: guards, budget, settle times, cut-edge material |
 | `Gameplay.Level` | MonoBehaviour on prefab root | New | Moves, target, optional guide line, verified cuts |
 | `Gameplay.CutInput` | MonoBehaviour | Exists | Pointer events to a board-space segment |
@@ -166,16 +175,16 @@ Small, concrete classes. No interfaces: nothing has two implementations.
 | `Gameplay.BoardEffects` | MonoBehaviour | New | Pooled particles, collector highlight |
 | `UI.HudView`, `UI.PanelsView` | MonoBehaviour | New | Display and button wiring only |
 | `Services.Haptics` | static | New | Optional light tap, Phase 10 |
-| Wagon model tool | Editor tool | From the baker | Saves the lengthened, cropped wagon mesh |
+| `Editor.WagonModelTool` | Editor tool | Exists | Saves the lengthened, cropped wagon mesh |
 
-Removed once 3D replaces them: `PolygonSlicer`, `FragmentMeshBuilder`, `CuttableTemplate`, `ToyArtworkBaker` (except the wagon step), `Trial3DCutter`, `ArtworkCapture.shader`, the two 2D test files, `ToyTest.unity`, `Physics3DTest.unity` and the baked toy assets.
+Removed in Phase 4b: `PolygonSlicer`, `FragmentMeshBuilder`, `CuttableTemplate`, `ToyArtworkBaker`, `Trial3DCutter`, `ArtworkCapture.shader`, the two 2D test files, `ToyTest.unity`, `Physics3DTest.unity` and the baked toy assets.
 
 ### Data ownership and lifecycle
 
 - **Toy prefabs and settings:** read-only assets. Runtime never writes to them, and never changes or destroys the pack's meshes.
 - **Level instance:** created by `PieceField.Load`, destroyed on retry or next.
 - **Pieces:** `PieceField` is the only owner. Authored pieces live in the level instance; pooled fragments are returned on clear.
-- **Meshes:** each `CuttableBody` destroys the meshes made for it, when they are replaced and in `OnDestroy`. (The trial never frees them.)
+- **Meshes:** a whole toy shows the pack's mesh. A cut piece writes into one mesh of its own and destroys it in `OnDestroy`.
 - **Score:** each piece holds a contribution (its share of the level's starting area). A piece's area is that of its collision shape seen from the camera [R]. `GameController` holds the collected sum.
 - **Explicit setup:** pieces use an `Initialize` method, not `Awake`, so Edit Mode tests can drive them.
 
@@ -248,7 +257,7 @@ Assets/
 ├─ Prefabs/        Toys/, Peg, Ramp, Board, UI/
 │   └─ Levels/     Level_01 … Level_06
 ├─ Settings/       SliceSettings.asset, PhysicsMaterial ×2
-└─ Tests/Editor/   MeshSlicerTests, LevelTests, PlayModeFlowTests
+└─ Tests/Editor/   MeshSlicerTests, PieceFieldTests, LevelTests, PlayModeFlowTests
 ```
 
 - **Assemblies:** none added. Runtime goes to `Assembly-CSharp`, `Editor` folders to `Assembly-CSharp-Editor`, which already references the test framework [V].
@@ -259,14 +268,14 @@ Assets/
 
 ## 6. Asset integration strategy
 
-Third-party folders stay untouched, except that Read/Write is turned on for the cuttable models. Paths below are under `Assets/Low-Poly_Mega_Pack/Prefabs/`.
+Third-party folders stay untouched, except that Read/Write is turned on for models that need it. Paths below are under `Assets/Low-Poly_Mega_Pack/Prefabs/`.
 
 | Gameplay role | Asset | Path | Changes | Preparation |
 |---|---|---|---|---|
 | Block, letters | `cube_ABCDFE` | `Toys-Low_Poly_Big_Pack/cube_ABCDFE.prefab` | None | Face `A` (+Y) or `F` (+Z) to the camera |
 | Block, numbers | `cube_567890` | `Toys-Low_Poly_Big_Pack/cube_567890.prefab` | None | Read/Write on; face `0` (+Z) to the camera |
 | Duck | `duckRubber` | `Toys-Low_Poly_Big_Pack/duckRubber.prefab` | Collider from the drawn model | View from +X |
-| Wagon | `trainTrailer_1` | `Toys-Low_Poly_Big_Pack/trainTrailer_1.prefab` | Lengthen midspan, crop couplers and studs | Read/Write on; view from +X, saved mesh copy |
+| Wagon | `trainTrailer_1` | `Toys-Low_Poly_Big_Pack/trainTrailer_1.prefab` | Lengthen midspan, crop couplers and studs | View from +X; cut from a saved copy (`Laser Slice ▸ Build Wagon Model`), so no Read/Write |
 | Peg face | `bolt` | `Tools-Low_Poly_Big_Pack/bolt.prefab` | Visual child only, rotate head to camera | Nested in `Peg` prefab, peg disc custom |
 | Ramp ends | `hex_nut` | `Tools-Low_Poly_Big_Pack/hex_nut.prefab` | Visual child only | Nested in `Ramp` prefab, ramp bar custom |
 | Scenery | `wooden_toolbox`, `hammer`, `paint_brush`, `cable_reel` | `Tools-Low_Poly_Big_Pack/<name>.prefab` | Visual child only, on the frame | Placed in `Board` prefab |
@@ -281,9 +290,9 @@ Third-party folders stay untouched, except that Read/Write is turned on for the 
 ### Preparing a toy
 
 1. Turn on Read/Write in the model's import settings.
-2. Make a prefab variant; rotate it to its view and scale the root.
+2. Make a prefab variant; rotate it to its view and scale the root. Centre it on the board plane: the `A` view of `cube_ABCDFE` sits 1.5 units off, so its variant offsets the child.
 3. Lock the body to the board plane and give the convex `MeshCollider` the drawn mesh.
-4. Wagon only: save the modified mesh and use it for both the filter and the collider.
+4. Wagon only: build the modified mesh and use it for both the filter and the collider.
 
 ### Layer Lab UI
 
@@ -330,27 +339,27 @@ flowchart TD
 
 ### Steps for one piece
 
-The trial does steps 1, 4 and part of 5. For steps 2–3 it only cuts when the stroke passes through every place the line crosses; for step 6 it checks the largest size only.
+`MeshSlicer` does steps 1–6, and `CuttableBody` with `PieceField` steps 8–10. Step 7 arrives with scoring (Phase 6).
 
 1. **Cut plane.** The plane holds the stroke and the view axis, so the camera sees it edge-on. Take each vertex's signed distance from it.
 2. **Stretches.** Project the places where triangles cross the plane onto the stroke. Merged, they are the stretches of the line inside the toy, measured on the drawn model.
 3. **Segment test.** If either end of the stroke is inside a stretch, leave the piece whole. Cut the stretches that lie between the ends and leave the others.
 4. **Clip.** Split every crossing triangle into its two sides, interpolating position, normal and UV. No cap faces.
-5. **Group.** Triangles that share vertex positions are one part. Merge parts that touch (eyes, beak, block faces) and rejoin parts across any stretch that was not cut. One stroke can give three or more pieces.
+5. **Group.** Triangles that share vertex positions are one part. Merge parts that touch as the camera sees them (eyes, beak, block faces), because cut faces are open and a piece's front and back can share no surface. Never join the two sides of a cut. A part with no cut edge joins the nearest piece. One stroke can give three or more pieces.
 6. **Guards.** A stretch whose cut would leave a piece below the minimum area or width is left uncut, and the other cuts still happen.
 7. **Contribution.** Share the parent's contribution in proportion to the pieces' areas. The last piece takes the remainder, so the sum is exact.
-8. **Mass** in proportion to area. Unity derives centre of mass and inertia from the collider.
+8. **Mass** in proportion to area. Unity derives the centre of mass from the collider; the inertia is then set as in Finding D.
 9. **Motion.** Read the parent's angular velocity and its point velocity at each child's centre of mass *before* changing anything. No separating impulse (Finding A). Cap the push-out speed, so a new collider that overlaps a neighbour does not fire it away.
-10. **Collider.** A convex `MeshCollider` from the piece's mesh, locked to the board plane.
+10. **Collider.** A convex `MeshCollider` from the piece's mesh, locked to the board plane (Finding D).
 
 ### Piece mesh
 
 | Part | Geometry | Material |
 |---|---|---|
 | Body | The model's triangles, clipped | The pack's atlas material |
-| Cut edges | A narrow band of the piece's triangles beside each cut, lifted slightly toward the camera (second submesh). **Not built yet** | `CutEdge` material, shared by all toys |
+| Cut edges | A narrow band beside each cut on the triangles facing the camera, lifted slightly toward it (second submesh) | `CutEdge` material, shared by all toys |
 
-Earlier cut edges stay visible because the band is clipped along with the piece on later cuts.
+Earlier cut edges stay visible because each piece remembers its cut lines, and the bands are rebuilt from them.
 
 ### Starting values (`SliceSettings`)
 
@@ -365,7 +374,7 @@ For scale: a small block is 1.1 wide with an area of 1.21.
 ### Allocation and speed
 
 - Every cut makes new meshes, so zero allocation per cut is not a target. Reuse the working lists. No per-frame allocations.
-- The trial took about 7 ms for one cut of the duck in the Editor on a Mac. Target: 8 ms for the largest stroke on the phone [R].
+- One cut of the duck takes about 3–5 ms in the Editor on a Mac. Target: 8 ms for the largest stroke on the phone [R].
 - If that is missed, profile first; then consider Unity's `MeshData` API or jobs.
 
 ---
@@ -385,10 +394,12 @@ flowchart LR
     PieceField --> Level
     PieceField --> MeshSlicer
     PieceField --> SliceSettings
+    MeshSlicer --> PieceMesh
+    CuttableBody --> CutEdgeBand
     PanelsView -->|buttons| GameController
 ```
 
-`MeshSlicer` depends on nothing, which makes it fully testable. References are assigned in the inspector and checked once in `Awake`.
+`MeshSlicer` depends only on `PieceMesh`, which makes it fully testable. References are assigned in the inspector and checked once in `Awake`.
 
 ---
 
@@ -421,7 +432,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** TMP import adds `Assets/TextMesh Pro`; commit it separately.
 - **Effort:** Claude ~5 min, you ~1 h.
 
-### Phase 2 — Board, camera, physics foundation (done in 2D; Phase 4b moves it to 3D)
+### Phase 2 — Board, camera, physics foundation (done in 2D; moved to 3D in Phase 4b)
 
 - **Objective:** a board that fits every supported phone, with working physics.
 - **Prerequisites:** Phase 1.
@@ -479,7 +490,14 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** this is the main art risk; allow tuning time.
 - **Effort:** Claude 15–20 min, you ~1 day.
 
-### Phase 4b — Move to 3D physics (next, go / no-go gate)
+### Phase 4b — Move to 3D physics (built; the go / no-go gate waits for the phone)
+
+**Status (2026-12-22)**
+- All six tasks are done. The tests pass.
+- In Play Mode, with simulated touches: the centre cut cleared both halves off the close-set pegs, the three nape strokes gave their results, and a second cut on the wagon kept the first edge.
+- Open: cutting by hand, the development build, and on the phone: feel, cut time, frame rate, cut edges at phone size and an interrupted touch.
+- Nothing collects yet (Phase 6), so fallen pieces keep falling.
+
 
 - **Objective:** the game cuts the toys' own models under 3D physics, with the cut rules the 2D version had.
 - **Prerequisites:** the trial (done).
@@ -491,7 +509,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
   5. Wagon model tool and the toy prefab variants.
   6. Remove the 2D code, its tests and assets, and the trial.
 - **Files:** `MeshSlicer.cs`, `CuttableBody.cs`, `PieceField.cs`, `SliceSettings.cs`, `MeshSlicerTests.cs`, the wagon tool.
-- **Editor setup:** Read/Write on `cube_567890` and `trainTrailer_1`; make the toy variants; swap 2D colliders for 3D; move the backdrop behind the toys; set the 3D collision matrix; rebuild `Game.unity`.
+- **Editor setup:** Read/Write on `cube_567890`; make the toy variants; swap 2D colliders for 3D; move the backdrop behind the toys; set the 3D collision matrix; rebuild `Game.unity`.
 - **Deliverable:** `Game.unity` running on 3D physics, plus a development build.
 - **Acceptance:**
   - Block, duck and wagon cut by hand, in the Editor and on a phone.
@@ -506,7 +524,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 
 - **Objective:** robust multi-piece, repeated, bounded cutting.
 - **Prerequisites:** Phase 4b gate passed.
-- **Tasks:** multi-piece strokes against a snapshot, so new fragments wait for the next gesture. Pool, budget and guards. Gesture cancel on focus loss, pause or second finger. `LaserBeam` with outline, endpoint, flash and dim states.
+- **Tasks:** fragment pool. Gesture cancel on pause. `LaserBeam` with outline, endpoint, flash and dim states. Phase 4b already built multi-piece strokes against a snapshot (new fragments wait for the next gesture), the guards and budget check, and cancel on focus loss or a second finger.
 - **Files:** `PieceField.cs`, `CutInput.cs`, `LaserBeam.cs`, `MeshSlicerTests.cs`.
 - **Editor setup:** assign beam materials and settings; a stress scene with 12 mixed toys.
 - **Deliverable:** stress scene that survives aggressive slicing.
@@ -665,7 +683,7 @@ These use `[UnityTest]` with `EnterPlayMode` from the Editor test assembly, sinc
 | Convex colliders: blocks rest on empty air or slide off the duck | High | High | Try Level 4 early; give a piece several convex colliders |
 | Cutting is too slow on the phone | Medium | High | Measure in Phase 4b; `MeshData` or jobs only if needed |
 | Neighbouring colliders overlap and pieces pop | Medium | Medium | Cap the push-out speed |
-| Loose-part grouping joins parts that should separate | Medium | Medium | Group by shared surface instead of bounding boxes |
+| Loose-part grouping joins parts that should separate | Medium | Medium | Parts are grouped by triangles touching in the camera view, not bounding boxes; lower the touch distance |
 | Level tuning overruns | High | Medium | Percentages in the Scene view, replay tests, adjust supports first |
 | Level 3 or 6 cannot reach target because the wagon dominates area | Medium | High | Plan the wagon's route first |
 | Pile never settles | Medium | Medium | Settle rule plus 12 s limit with a warning |
@@ -694,7 +712,7 @@ These use `[UnityTest]` with `EnterPlayMode` from the Editor test assembly, sinc
 | 11 Validation | depends on findings | 1–1.5 days |
 | **Total** | **roughly 3–3.5 h plus fixes** | **roughly 8.5–11.5 working days** |
 
-The hands-on work sets the schedule, mainly toy art and level tuning. The spec's 8–10 days assumes two developers. If time runs short, cut in this order: haptics, scenery, extra block faces, particles. Never cut the Phase 4b gate. Phases 1–4 are already done.
+The hands-on work sets the schedule, mainly toy art and level tuning. The spec's 8–10 days assumes two developers. If time runs short, cut in this order: haptics, scenery, extra block faces, particles. Never cut the Phase 4b gate. Phases 1–4 are done, and 4b apart from its phone gate.
 
 ---
 
@@ -719,12 +737,12 @@ The hands-on work sets the schedule, mainly toy art and level tuning. The spec's
 
 **Move to 3D (gate)**
 - [x] Trial: the duck and letter block cut under 3D physics
-- [ ] `MeshSlicer` tests pass
-- [ ] Cut edges visible
-- [ ] Board, pegs, ramps and materials in 3D
+- [x] `MeshSlicer` tests pass
+- [x] Cut edges visible in the Editor
+- [x] Board, pegs, ramps and materials in 3D
 - [ ] Block, duck and wagon cut and re-cut on a phone
-- [ ] Arch finding confirmed in 3D physics
-- [ ] 2D code and the trial removed
+- [x] Arch finding confirmed in 3D physics
+- [x] 2D code and the trial removed
 - [ ] **Go / no-go decided**
 
 **Full slicing**
@@ -751,4 +769,4 @@ The hands-on work sets the schedule, mainly toy art and level tuning. The spec's
 - **Per phase:** run `/check-unity`, then the Edit Mode tests, then that phase's acceptance list in Play Mode.
 - **End to end:** install the release build on the target phone, play Levels 1–6 using the recorded routes, retry each level once, pause during a cascade, and compare the result with section 13.
 
-**Next step:** Phase 4b.
+**Next step:** close the Phase 4b gate (cut by hand, development build, phone check), then Phase 5.

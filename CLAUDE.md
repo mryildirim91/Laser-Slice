@@ -16,4 +16,4 @@ Always follow these:
 
 ## Slicing and physics
 
-Toys are the asset pack's own 3D models, cut at run time, with 3D physics locked to the board plane (decided after Phase 4). Do not build on the 2D outline code (`PolygonSlicer`, `FragmentMeshBuilder`, `ToyArtworkBaker`): it stays only until Phase 4b of `implementation-plan.md` replaces it.
+Toys are the asset pack's own 3D models, cut at run time, with 3D physics locked to the board plane (decided after Phase 4).

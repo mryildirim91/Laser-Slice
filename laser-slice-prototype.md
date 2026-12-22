@@ -102,7 +102,7 @@ Use a dynamic `Rigidbody` and a convex `MeshCollider` for each toy and fragment,
 
 ### Preparing the pack for cutting
 
-The game cuts the toys' own models and draws them with the pack's [URP material](Assets/Low-Poly_Mega_Pack/Materials/Atlas_Warcool_v2.mat). The only change to the imported assets is turning on Read/Write for each cuttable model. Create separate gameplay prefabs outside `Assets/Low-Poly_Mega_Pack`, keeping the toy's `Rigidbody` and `MeshCollider`. Use only the visual parts of the tool prefabs for hardware and scenery.
+The game cuts the toys' own models and draws them with the pack's [URP material](Assets/Low-Poly_Mega_Pack/Materials/Atlas_Warcool_v2.mat). The only change to the imported assets is turning on Read/Write where a model needs it; the wagon is cut from its saved copy, so its source model needs none. Create separate gameplay prefabs outside `Assets/Low-Poly_Mega_Pack`, keeping the toy's `Rigidbody` and `MeshCollider`. Use only the visual parts of the tool prefabs for hardware and scenery.
 
 1. Turn each toy to the view in the asset table and size it with a uniform scale. The wagon also needs a saved copy of its model with a longer middle and without couplers and studs.
 2. Lock each body to the board plane: no movement toward the camera, and rotation only about the view axis.
