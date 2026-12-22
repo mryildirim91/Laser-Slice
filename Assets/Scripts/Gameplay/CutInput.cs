@@ -6,8 +6,8 @@ namespace LaserSlice.Gameplay
     // Sits on a full-screen UI panel behind the HUD and turns a drag into a board-space segment.
     public class CutInput : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
-        // In front of the pieces.
-        private const float PREVIEW_Z = -1f;
+        // In front of the toys, which keep their full depth.
+        private const float PREVIEW_Z = -4f;
 
         [SerializeField] private GameController _gameController;
         [SerializeField] private SliceSettings _settings;

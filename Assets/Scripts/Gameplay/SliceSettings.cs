@@ -12,9 +12,12 @@ namespace LaserSlice.Gameplay
         [Tooltip("Shorter drags are ignored. Fraction of the screen width.")]
         [SerializeField, Range(0f, 0.2f)] private float _minimumDragScreenFraction = 0.03f;
 
-        [Header("Fragment mesh")]
+        [Header("Pieces")]
+        [Tooltip("Cream on the left half of its texture, the dark cut line on the right.")]
+        [SerializeField] private Material _cutEdgeMaterial;
         [SerializeField, Min(0f)] private float _cutEdgeBandWidth = 0.08f;
-        [SerializeField, Min(0f)] private float _pieceDepth = 0.5f;
+        [SerializeField] private PhysicsMaterial _pieceMaterial;
+        [SerializeField, Min(0.1f)] private float _maximumPushOutSpeed = 1f;
 
         [Header("Settling")]
         [Tooltip("Physics runs for this long after a level loads before input is accepted.")]
@@ -31,8 +34,10 @@ namespace LaserSlice.Gameplay
         public float MinimumFragmentWidth => _minimumFragmentWidth;
         public int LivePieceBudget => _livePieceBudget;
         public float MinimumDragScreenFraction => _minimumDragScreenFraction;
+        public Material CutEdgeMaterial => _cutEdgeMaterial;
         public float CutEdgeBandWidth => _cutEdgeBandWidth;
-        public float PieceDepth => _pieceDepth;
+        public PhysicsMaterial PieceMaterial => _pieceMaterial;
+        public float MaximumPushOutSpeed => _maximumPushOutSpeed;
         public float ReadySettleSeconds => _readySettleSeconds;
         public float RestLinearSpeed => _restLinearSpeed;
         public float RestAngularSpeed => _restAngularSpeed;

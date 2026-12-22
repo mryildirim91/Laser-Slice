@@ -16,8 +16,10 @@ MonoBehaviour:
   _minimumFragmentWidth: 0.18
   _livePieceBudget: 48
   _minimumDragScreenFraction: 0.03
+  _cutEdgeMaterial: {fileID: 2100000, guid: 946114cce4c244626b1bf4e6245cefab, type: 2}
   _cutEdgeBandWidth: 0.08
-  _pieceDepth: 0.5
+  _pieceMaterial: {fileID: 13400000, guid: e77438550358344ef8cc582d72c20ad0, type: 2}
+  _maximumPushOutSpeed: 1
   _readySettleSeconds: 0.5
   _restLinearSpeed: 0.05
   _restAngularSpeed: 5

@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3804332538156457914}
-  - component: {fileID: 5422154225620065979}
+  - component: {fileID: 3191952322945163620}
   m_Layer: 9
   m_Name: WallLeft
   m_TagString: Untagged
@@ -33,17 +33,14 @@ Transform:
   - {fileID: 3718342799560796061}
   m_Father: {fileID: 6446046796003589350}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!61 &5422154225620065979
-BoxCollider2D:
+--- !u!65 &3191952322945163620
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 358291601927886793}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 6200000, guid: 77bf0a0c74e0b4c118cdd9fb3ef342df, type: 2}
+  m_Material: {fileID: 13400000, guid: be327811d70a24e2baa05bd971aaba3f, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -51,34 +48,12 @@ BoxCollider2D:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
   m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 0.5, y: 37}
-  m_EdgeRadius: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 37, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2924163244875008869
 GameObject:
   m_ObjectHideFlags: 0
@@ -231,7 +206,7 @@ Transform:
   m_GameObject: {fileID: 4563097992128745770}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 6, z: 0.6}
+  m_LocalPosition: {x: 0, y: 6, z: 1.8}
   m_LocalScale: {x: 12, y: 26, z: 0.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -303,7 +278,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3330063243430583587}
-  - component: {fileID: 2121347342931990674}
+  - component: {fileID: 6880245829912354391}
   m_Layer: 9
   m_Name: WallRight
   m_TagString: Untagged
@@ -327,17 +302,14 @@ Transform:
   - {fileID: 4322154784991057285}
   m_Father: {fileID: 6446046796003589350}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!61 &2121347342931990674
-BoxCollider2D:
+--- !u!65 &6880245829912354391
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5235079518539423233}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 6200000, guid: 77bf0a0c74e0b4c118cdd9fb3ef342df, type: 2}
+  m_Material: {fileID: 13400000, guid: be327811d70a24e2baa05bd971aaba3f, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -345,34 +317,12 @@ BoxCollider2D:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
   m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 0.5, y: 37}
-  m_EdgeRadius: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5, y: 37, z: 4}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5520769560293851068
 GameObject:
   m_ObjectHideFlags: 0
@@ -400,7 +350,7 @@ Transform:
   m_GameObject: {fileID: 5520769560293851068}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.4, z: 0.45}
+  m_LocalPosition: {x: 0, y: -0.4, z: 1.65}
   m_LocalScale: {x: 9, y: 0.8, z: 0.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
