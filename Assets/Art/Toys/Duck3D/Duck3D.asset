@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f430ec690fca4f3ea0e75fcfda011f6, type: 3}
+  m_Name: Duck3D
+  m_EditorClassIdentifier: Assembly-CSharp::LaserSlice.Gameplay.CuttableTemplate
+  _outline:
+  - {x: -0.4973016, y: -0.013041335}
+  - {x: -0.44920844, y: -0.15010187}
+  - {x: -0.36617935, y: -0.25684893}
+  - {x: -0.24927646, y: -0.33098328}
+  - {x: -0.06654684, y: -0.37953663}
+  - {x: 0.2623631, y: -0.38438976}
+  - {x: 0.41477767, y: -0.24847741}
+  - {x: 0.5, y: 0.1345961}
+  - {x: 0.29195192, y: 0.3494233}
+  - {x: 0.031199902, y: 0.39664468}
+  - {x: -0.097855814, y: 0.34395286}
+  - {x: -0.47858417, y: 0.14331724}
+  _material: {fileID: 2100000, guid: 569c3428c00b14e70add9759572f60e9, type: 2}
+  _artworkArea:
+    serializedVersion: 2
+    x: -0.53
+    y: -0.53
+    width: 1.06
+    height: 1.06
+  _artworkUv:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 0.9375
+  _cutColorUv: {x: 0.16666667, y: 0.96875}
+  _cutLineUv: {x: 0.5, y: 0.96875}
+  _sideColorUv: {x: 0.8333333, y: 0.96875}
+  _solidMesh: {fileID: 4300000, guid: db1acf4432c8b4e36a5a85a5c347b04b, type: 2}
+  _solidMaterial: {fileID: 2100000, guid: dec271b4423ae814f9b703b7e96eff7a, type: 2}

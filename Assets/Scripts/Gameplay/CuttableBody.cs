@@ -81,7 +81,10 @@ namespace LaserSlice.Gameplay
             _mesh = new Mesh { name = "Fragment" };
             _mesh.MarkDynamic();
             GetComponentInChildren<MeshFilter>().sharedMesh = _mesh;
-            GetComponentInChildren<MeshRenderer>().sharedMaterial = _template.Material;
+            // The solid model keeps its own material; the second one colours the cut edges.
+            GetComponentInChildren<MeshRenderer>().sharedMaterials = _template.SolidMesh != null
+                ? new[] { _template.SolidMaterial, _template.Material }
+                : new[] { _template.Material };
 
             Rebuild();
         }
@@ -90,7 +93,14 @@ namespace LaserSlice.Gameplay
         {
             _collider.pathCount = 1;
             _collider.SetPath(0, _outline);
-            _meshBuilder.Build(_mesh, _outline, _cutEdges, _template, _size, _settings);
+            if (_template.SolidMesh != null)
+            {
+                _meshBuilder.BuildSolid(_mesh, _outline, _cutEdges, _template, _size, _settings);
+            }
+            else
+            {
+                _meshBuilder.Build(_mesh, _outline, _cutEdges, _template, _size, _settings);
+            }
         }
 
         private void OnDestroy()
