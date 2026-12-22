@@ -7,20 +7,19 @@ using UnityEngine.Rendering;
 
 namespace LaserSlice.Editor
 {
-    // One asset per toy, so its settings survive between bakes. Captures the toy's front view and writes
-    // the textures, material and template its pieces use.
-    [CreateAssetMenu(fileName = "ToyBake", menuName = "Laser Slice/Toy Artwork Bake")]
+    // One asset per toy, so its settings survive between bakes. Writes what the toy's pieces use: a readable
+    // copy of the model, turned to face the camera, and the outline for cutting and physics.
+    [CreateAssetMenu(fileName = "ToyBake", menuName = "Laser Slice/Toy Bake")]
     public class ToyArtworkBaker : ScriptableObject
     {
-        private const int TEXTURE_SIZE = 1024;
-        // The rows above the artwork hold the flat colours, so a piece needs only one material.
-        private const int ARTWORK_HEIGHT = 960;
-        // The captured area is a little wider than the outline, so mipmaps do not bleed into its edges.
+        private const int SILHOUETTE_SIZE = 1024;
+        // The captured area is a little wider than the model, so its edges trace cleanly.
         private const float CAPTURE_SIZE = 1.06f;
-        private const int COLOR_PASS = 0;
-        private const int NORMAL_PASS = 1;
+        // One small texture and material for the cut edges of every toy.
+        private const string CUT_EDGE_PATH = "Assets/Art/Toys/CutEdge";
 
-        private static readonly Color FLAT_NORMAL = new(0.5f, 0.5f, 1f, 1f);
+        private static readonly Color CUT_COLOR = new(1f, 0.93f, 0.76f);
+        private static readonly Color CUT_LINE_COLOR = new(0.22f, 0.14f, 0.1f);
 
         [SerializeField] private GameObject _toyPrefab;
         [SerializeField] private string _templateName = "Block_A";
@@ -33,7 +32,8 @@ namespace LaserSlice.Editor
         [Header("Shape")]
         [Tooltip("Above 0, the outline is a square with corners this big, for blocks. 0 follows the toy.")]
         [SerializeField, Range(0f, 0.2f)] private float _cornerChamfer = 0.06f;
-        [SerializeField, Range(3, 16)] private int _maximumVertices = 12;
+        [Tooltip("More corners follow the toy more closely.")]
+        [SerializeField, Range(3, 40)] private int _maximumVertices = 20;
         [Tooltip("Parts cut off each side, as a fraction of the front view's width or height.")]
         [SerializeField, Range(0f, 0.45f)] private float _cropLeft;
         [SerializeField, Range(0f, 0.45f)] private float _cropRight;
@@ -43,18 +43,6 @@ namespace LaserSlice.Editor
         [SerializeField, Min(0f)] private float _stretchToAspect;
         [Tooltip("Keeps the template's current outline, for one that was edited by hand.")]
         [SerializeField] private bool _keepOutline;
-        [Tooltip("Trial: pieces show the trimmed 3D model instead of the baked picture. Ignores cropping.")]
-        [SerializeField] private bool _solidModel;
-
-        [Header("Colours")]
-        [Tooltip("Shows wherever the outline is larger than the toy. Use the toy's body colour.")]
-        [SerializeField] private Color _fillColor = new(0.937f, 0.204f, 0.141f);
-        [Tooltip("Replaces the fill colour below Lower Fill Height.")]
-        [SerializeField] private Color _lowerFillColor = new(0.16f, 0.11f, 0.14f);
-        [SerializeField, Range(0f, 1f)] private float _lowerFillHeight;
-        [SerializeField] private Color _sideColor = new(0.62f, 0.13f, 0.09f);
-        [SerializeField] private Color _cutColor = new(1f, 0.93f, 0.76f);
-        [SerializeField] private Color _cutLineColor = new(0.22f, 0.14f, 0.1f);
 
         [ContextMenu("Bake")]
         private void Bake()
@@ -68,25 +56,32 @@ namespace LaserSlice.Editor
             var folder = $"Assets/Art/Toys/{_templateName}";
             var templatePath = $"{folder}/{_templateName}.asset";
             var template = AssetDatabase.LoadAssetAtPath<CuttableTemplate>(templatePath);
+            var mesh = ViewMesh(out var kept);
 
-            Capture(out var color, out var normal, out var outline);
+            List<Vector2> outline;
             if (_keepOutline && template != null)
             {
                 outline = new List<Vector2>(template.Outline);
             }
-
-            if (!IsConvex(outline))
+            else if (_cornerChamfer > 0f)
             {
-                Debug.LogError($"{name}: The outline has no area, is not convex or is not counter-clockwise.", this);
-                DestroyImmediate(color);
-                DestroyImmediate(normal);
+                outline = ChamferedSquare();
+            }
+            else
+            {
+                outline = TracedOutline(mesh, kept);
+                Enclose(outline, mesh.vertices, kept);
+            }
+
+            if (!IsValidOutline(outline))
+            {
+                Debug.LogError($"{name}: The outline has no area, crosses itself or is not counter-clockwise.", this);
+                DestroyImmediate(mesh);
                 return;
             }
 
             Directory.CreateDirectory(folder);
-            var colorMap = SaveTexture($"{folder}/{_templateName}_Color.png", color, TextureImporterType.Default);
-            var normalMap = SaveTexture($"{folder}/{_templateName}_Normal.png", normal, TextureImporterType.NormalMap);
-            var material = SaveMaterial($"{folder}/{_templateName}.mat", colorMap, normalMap);
+            AssetDatabase.Refresh();
 
             var isNew = template == null;
             if (isNew)
@@ -94,16 +89,8 @@ namespace LaserSlice.Editor
                 template = CreateInstance<CuttableTemplate>();
             }
 
-            var artworkHeight = (float)ARTWORK_HEIGHT / TEXTURE_SIZE;
-            var stripV = (1f + artworkHeight) * 0.5f;
-            template.Initialize(outline.ToArray(), material,
-                new Rect(-CAPTURE_SIZE * 0.5f, -CAPTURE_SIZE * 0.5f, CAPTURE_SIZE, CAPTURE_SIZE),
-                new Rect(0f, 0f, 1f, artworkHeight),
-                new Vector2(1f / 6f, stripV), new Vector2(0.5f, stripV), new Vector2(5f / 6f, stripV));
-
-            template.SetSolidModel(
-                _solidModel ? SaveMesh($"{folder}/{_templateName}_Mesh.asset") : null,
-                _solidModel ? _toyPrefab.GetComponentInChildren<MeshRenderer>().sharedMaterial : null);
+            template.Initialize(outline.ToArray(), SaveMesh(mesh, $"{folder}/{_templateName}_Mesh.asset"),
+                _toyPrefab.GetComponentInChildren<MeshRenderer>().sharedMaterial, CutEdgeMaterial());
 
             if (isNew)
             {
@@ -116,44 +103,6 @@ namespace LaserSlice.Editor
 
             AssetDatabase.SaveAssets();
             EditorGUIUtility.PingObject(template);
-        }
-
-        // Public so the result can be looked at without writing any asset.
-        public void Capture(out Texture2D color, out Texture2D normal, out List<Vector2> outline)
-        {
-            var mesh = ViewMesh(out var kept);
-            var sourceMaterial = _toyPrefab.GetComponentInChildren<MeshRenderer>().sharedMaterial;
-            var material = new Material(Shader.Find("Hidden/LaserSlice/ArtworkCapture"));
-            material.SetTexture("_BaseMap", sourceMaterial.GetTexture("_BaseMap"));
-            material.SetColor("_BaseColor", sourceMaterial.GetColor("_BaseColor"));
-
-            color = Render(mesh, material, COLOR_PASS, false);
-            PaintColor(color, kept);
-            normal = Render(mesh, material, NORMAL_PASS, true);
-            PaintNormal(normal, kept);
-            outline = _cornerChamfer > 0f ? ChamferedSquare() : SimplifiedHull(mesh, kept);
-
-            DestroyImmediate(material);
-            DestroyImmediate(mesh);
-        }
-
-        // The turned and framed copy of the model, which lines up with the template's outline.
-        private Mesh SaveMesh(string path)
-        {
-            var mesh = ViewMesh(out _);
-            mesh.name = $"{_templateName}_Mesh";
-
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing == null)
-            {
-                AssetDatabase.CreateAsset(mesh, path);
-                return mesh;
-            }
-
-            // Copied into the old asset, so references to it survive.
-            EditorUtility.CopySerialized(mesh, existing);
-            DestroyImmediate(mesh);
-            return existing;
         }
 
         // A copy of the toy's mesh, turned to face the camera and lengthened. The part to keep ends up
@@ -205,85 +154,21 @@ namespace LaserSlice.Editor
             return new Mesh { vertices = vertices, normals = normals, uv = source.uv, triangles = source.triangles };
         }
 
-        private static Texture2D Render(Mesh mesh, Material material, int pass, bool linear)
+        private Mesh SaveMesh(Mesh mesh, string path)
         {
-            var target = new RenderTexture(TEXTURE_SIZE, ARTWORK_HEIGHT, 24, RenderTextureFormat.ARGB32,
-                linear ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            mesh.name = $"{_templateName}_Mesh";
 
-            // The camera sits on -Z and looks along +Z, as the game camera does.
-            var view = Matrix4x4.TRS(new Vector3(0f, 0f, -10f), Quaternion.identity, new Vector3(1f, 1f, -1f)).inverse;
-            var half = CAPTURE_SIZE * 0.5f;
-            var commands = new CommandBuffer();
-            commands.SetRenderTarget(target);
-            commands.ClearRenderTarget(true, true, Color.clear);
-            commands.SetViewProjectionMatrices(view, Matrix4x4.Ortho(-half, half, -half, half, 0.1f, 100f));
-            commands.DrawMesh(mesh, Matrix4x4.identity, material, 0, pass);
-            Graphics.ExecuteCommandBuffer(commands);
-
-            var texture = new Texture2D(TEXTURE_SIZE, TEXTURE_SIZE, TextureFormat.RGBA32, false, linear);
-            var previous = RenderTexture.active;
-            RenderTexture.active = target;
-            texture.ReadPixels(new Rect(0f, 0f, TEXTURE_SIZE, ARTWORK_HEIGHT), 0, 0);
-            RenderTexture.active = previous;
-
-            commands.Release();
-            target.Release();
-            DestroyImmediate(target);
-            return texture;
-        }
-
-        // Fills behind the toy and writes the flat colour strip.
-        private void PaintColor(Texture2D texture, Rect kept)
-        {
-            var lowerTop = _lowerFillHeight > 0f ? kept.yMin + kept.height * _lowerFillHeight : float.NegativeInfinity;
-            var pixels = texture.GetPixels();
-            for (var i = 0; i < pixels.Length; i++)
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
             {
-                var x = i % TEXTURE_SIZE;
-                var y = i / TEXTURE_SIZE;
-                if (y >= ARTWORK_HEIGHT)
-                {
-                    pixels[i] = x < TEXTURE_SIZE / 3 ? _cutColor
-                        : x < TEXTURE_SIZE * 2 / 3 ? _cutLineColor
-                        : _sideColor;
-                    continue;
-                }
-
-                var point = PixelPosition(x, y);
-                var toy = kept.Contains(point) ? pixels[i] : Color.clear;
-                var fill = point.y < lowerTop ? _lowerFillColor : _fillColor;
-                // Blend in linear space, or the toy's edge would get a dark fringe.
-                var blended = (toy.linear + fill.linear * (1f - toy.a)).gamma;
-                blended.a = 1f;
-                pixels[i] = blended;
+                AssetDatabase.CreateAsset(mesh, path);
+                return mesh;
             }
 
-            texture.SetPixels(pixels);
-            texture.Apply();
-        }
-
-        // The filled areas and the colour strip are flat.
-        private static void PaintNormal(Texture2D texture, Rect kept)
-        {
-            var pixels = texture.GetPixels();
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                var x = i % TEXTURE_SIZE;
-                var y = i / TEXTURE_SIZE;
-                var toy = y < ARTWORK_HEIGHT && kept.Contains(PixelPosition(x, y)) ? pixels[i] : Color.clear;
-                var blended = toy + FLAT_NORMAL * (1f - toy.a);
-                blended.a = 1f;
-                pixels[i] = blended;
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-        }
-
-        // Where an artwork pixel lies, in template units.
-        private static Vector2 PixelPosition(int x, int y)
-        {
-            return new Vector2((x + 0.5f) / TEXTURE_SIZE - 0.5f, (y + 0.5f) / ARTWORK_HEIGHT - 0.5f) * CAPTURE_SIZE;
+            // Copied into the old asset, so references to it survive.
+            EditorUtility.CopySerialized(mesh, existing);
+            DestroyImmediate(mesh);
+            return existing;
         }
 
         private List<Vector2> ChamferedSquare()
@@ -297,134 +182,226 @@ namespace LaserSlice.Editor
             };
         }
 
-        // The convex hull of the kept part, reduced by dropping whichever corner loses the least area.
-        private List<Vector2> SimplifiedHull(Mesh mesh, Rect kept)
+        // Unity's sprite tracing of the model's silhouette, reduced to the corner limit.
+        private List<Vector2> TracedOutline(Mesh mesh, Rect kept)
         {
-            var vertices = mesh.vertices;
-            var triangles = mesh.triangles;
-            var points = new List<Vector2>();
-            for (var i = 0; i < triangles.Length; i += 3)
+            var silhouette = Silhouette(mesh, kept);
+            var sprite = Sprite.Create(silhouette, new Rect(0f, 0f, SILHOUETTE_SIZE, SILHOUETTE_SIZE),
+                new Vector2(0.5f, 0.5f), SILHOUETTE_SIZE, 0, SpriteMeshType.Tight, Vector4.zero, true);
+
+            // Loose specks trace as paths of their own, so take the largest.
+            var outline = new List<Vector2>();
+            var path = new List<Vector2>();
+            for (var i = 0; i < sprite.GetPhysicsShapeCount(); i++)
             {
-                var triangle = new List<Vector2>
+                sprite.GetPhysicsShape(i, path);
+                if (Mathf.Abs(PolygonSlicer.Area(path)) > Mathf.Abs(PolygonSlicer.Area(outline)))
                 {
-                    vertices[triangles[i]], vertices[triangles[i + 1]], vertices[triangles[i + 2]]
-                };
-                // Clipping the triangles, not the finished hull, keeps the shape right where a part is cropped.
-                triangle = Clip(triangle, kept.min, Vector2.right);
-                triangle = Clip(triangle, kept.min, Vector2.up);
-                triangle = Clip(triangle, kept.max, Vector2.left);
-                triangle = Clip(triangle, kept.max, Vector2.down);
-                points.AddRange(triangle);
+                    outline = new List<Vector2>(path);
+                }
             }
 
-            var hull = ConvexHull(points);
-            while (hull.Count > _maximumVertices)
+            DestroyImmediate(sprite);
+            DestroyImmediate(silhouette);
+
+            // Sprite units are texture widths from the centre.
+            for (var i = 0; i < outline.Count; i++)
             {
-                var flattest = 0;
-                var smallest = float.PositiveInfinity;
-                for (var i = 0; i < hull.Count; i++)
+                outline[i] *= CAPTURE_SIZE;
+            }
+
+            if (PolygonSlicer.Area(outline) < 0f)
+            {
+                outline.Reverse();
+            }
+
+            Simplify(outline);
+            return outline;
+        }
+
+        // The kept part of the model, seen from the front, on a transparent background.
+        private static Texture2D Silhouette(Mesh mesh, Rect kept)
+        {
+            var target = new RenderTexture(SILHOUETTE_SIZE, SILHOUETTE_SIZE, 24, RenderTextureFormat.ARGB32)
+                { antiAliasing = 4 };
+            var material = new Material(Shader.Find("Hidden/LaserSlice/ArtworkCapture"));
+
+            // The camera sits on -Z and looks along +Z, as the game camera does.
+            var view = Matrix4x4.TRS(new Vector3(0f, 0f, -10f), Quaternion.identity, new Vector3(1f, 1f, -1f)).inverse;
+            var half = CAPTURE_SIZE * 0.5f;
+            var commands = new CommandBuffer();
+            commands.SetRenderTarget(target);
+            commands.ClearRenderTarget(true, true, Color.clear);
+            commands.SetViewProjectionMatrices(view, Matrix4x4.Ortho(-half, half, -half, half, 0.1f, 100f));
+            commands.DrawMesh(mesh, Matrix4x4.identity, material);
+            Graphics.ExecuteCommandBuffer(commands);
+
+            var texture = new Texture2D(SILHOUETTE_SIZE, SILHOUETTE_SIZE, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            texture.ReadPixels(new Rect(0f, 0f, SILHOUETTE_SIZE, SILHOUETTE_SIZE), 0, 0);
+            RenderTexture.active = previous;
+
+            commands.Release();
+            target.Release();
+            DestroyImmediate(target);
+            DestroyImmediate(material);
+
+            // Cropped parts must not be traced.
+            var pixels = texture.GetPixels32();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var pixel = new Vector2(i % SILHOUETTE_SIZE + 0.5f, i / SILHOUETTE_SIZE + 0.5f);
+                if (!kept.Contains((pixel / SILHOUETTE_SIZE - Vector2.one * 0.5f) * CAPTURE_SIZE))
                 {
-                    var previous = hull[(i + hull.Count - 1) % hull.Count];
-                    var area = Cross(hull[i] - previous, hull[(i + 1) % hull.Count] - previous);
-                    if (area < smallest)
+                    pixels[i] = default;
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        // Drops whichever corner changes the area least, without making two edges cross.
+        private void Simplify(List<Vector2> outline)
+        {
+            while (outline.Count > _maximumVertices)
+            {
+                var flattest = -1;
+                var smallest = float.PositiveInfinity;
+                for (var i = 0; i < outline.Count; i++)
+                {
+                    var previous = outline[(i + outline.Count - 1) % outline.Count];
+                    var next = outline[(i + 1) % outline.Count];
+                    var a = outline[i] - previous;
+                    var b = next - previous;
+                    var area = Mathf.Abs(a.x * b.y - a.y * b.x);
+                    if (area < smallest && !CrossesOutline(outline, previous, next))
                     {
                         smallest = area;
                         flattest = i;
                     }
                 }
 
-                hull.RemoveAt(flattest);
-            }
-
-            return hull;
-        }
-
-        private static List<Vector2> Clip(List<Vector2> points, Vector2 linePoint, Vector2 normal)
-        {
-            var result = new List<Vector2>();
-            PolygonSlicer.Clip(points, new List<bool>(new bool[points.Count]), linePoint, normal, result,
-                new List<bool>());
-            return result;
-        }
-
-        // Andrew's monotone chain. Counter-clockwise, without points that lie on an edge.
-        private static List<Vector2> ConvexHull(List<Vector2> points)
-        {
-            var sorted = new List<Vector2>(points);
-            sorted.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
-
-            var hull = new List<Vector2>();
-            // The lower side from left to right, then the upper side back again.
-            for (var pass = 0; pass < 2; pass++)
-            {
-                var start = hull.Count;
-                foreach (var point in sorted)
+                if (flattest < 0)
                 {
-                    while (hull.Count >= start + 2
-                        && Cross(hull[^1] - hull[^2], point - hull[^2]) <= 1e-7f)
-                    {
-                        hull.RemoveAt(hull.Count - 1);
-                    }
-
-                    hull.Add(point);
+                    return;
                 }
 
-                // The next side starts with this side's last point.
-                hull.RemoveAt(hull.Count - 1);
-                sorted.Reverse();
+                outline.RemoveAt(flattest);
+            }
+        }
+
+        // Pushes each edge out until no corner of the model lies beyond it, or trimming would shave the toy.
+        private static void Enclose(List<Vector2> outline, Vector3[] vertices, Rect kept)
+        {
+            // How far the model reaches past each edge. A vertex counts for the edge nearest to it.
+            var reach = new float[outline.Count];
+            foreach (Vector2 vertex in vertices)
+            {
+                if (!kept.Contains(vertex) || PolygonSlicer.Contains(outline, vertex))
+                {
+                    continue;
+                }
+
+                var edge = NearestEdge(outline, vertex, out var distance);
+                reach[edge] = Mathf.Max(reach[edge], distance);
             }
 
-            return hull;
+            var original = new List<Vector2>(outline);
+            for (var i = 0; i < outline.Count; i++)
+            {
+                var previous = (i + outline.Count - 1) % outline.Count;
+                var before = PolygonSlicer.OutwardNormal(original[previous], original[i]);
+                var after = PolygonSlicer.OutwardNormal(original[i], original[(i + 1) % original.Count]);
+                var cosine = Vector2.Dot(before, after);
+                // Where the two moved edges meet. Nearly straight corners have no steady meeting point.
+                outline[i] = Mathf.Abs(cosine) > 0.9f
+                    ? original[i] + (before + after).normalized * Mathf.Max(reach[previous], reach[i])
+                    : original[i] + (before * (reach[previous] - reach[i] * cosine)
+                        + after * (reach[i] - reach[previous] * cosine)) / (1f - cosine * cosine);
+            }
         }
 
-        // A dent or a clockwise order makes the area differ from the hull's.
-        private static bool IsConvex(List<Vector2> outline)
+        private static int NearestEdge(List<Vector2> outline, Vector2 point, out float distance)
         {
-            return outline.Count >= 3 && PolygonSlicer.Area(outline) > 0.001f
-                && PolygonSlicer.Area(ConvexHull(outline)) - PolygonSlicer.Area(outline) < 0.0001f;
+            var nearest = 0;
+            distance = float.PositiveInfinity;
+            for (var i = 0; i < outline.Count; i++)
+            {
+                var from = outline[i];
+                var edge = outline[(i + 1) % outline.Count] - from;
+                var time = Mathf.Clamp01(Vector2.Dot(point - from, edge) / edge.sqrMagnitude);
+                var toEdge = Vector2.Distance(point, from + edge * time);
+                if (toEdge < distance)
+                {
+                    distance = toEdge;
+                    nearest = i;
+                }
+            }
+
+            return nearest;
         }
 
-        private static float Cross(Vector2 a, Vector2 b)
+        private static bool CrossesOutline(List<Vector2> outline, Vector2 from, Vector2 to)
         {
-            return a.x * b.y - a.y * b.x;
+            for (var i = 0; i < outline.Count; i++)
+            {
+                if (PolygonSlicer.EdgesCross(from, to, outline[i], outline[(i + 1) % outline.Count]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        private static Texture2D SaveTexture(string path, Texture2D texture, TextureImporterType type)
+        private static bool IsValidOutline(List<Vector2> outline)
         {
-            File.WriteAllBytes(path, texture.EncodeToPNG());
+            return outline.Count >= 3 && PolygonSlicer.Area(outline) > 0.001f && PolygonSlicer.IsSimple(outline);
+        }
+
+        // Made once, so its colours can then be changed by hand.
+        private static Material CutEdgeMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"{CUT_EDGE_PATH}.mat");
+            if (material != null)
+            {
+                return material;
+            }
+
+            var texture = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            for (var i = 0; i < 16; i++)
+            {
+                texture.SetPixel(i % 4, i / 4, i % 4 < 2 ? CUT_COLOR : CUT_LINE_COLOR);
+            }
+
+            var texturePath = $"{CUT_EDGE_PATH}.png";
+            File.WriteAllBytes(texturePath, texture.EncodeToPNG());
             DestroyImmediate(texture);
             AssetDatabase.Refresh();
 
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            importer.textureType = type;
+            var importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
             importer.wrapMode = TextureWrapMode.Clamp;
-            importer.maxTextureSize = TEXTURE_SIZE;
+            importer.filterMode = FilterMode.Point;
+            importer.mipmapEnabled = false;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        }
+            var colors = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
 
-        private static Material SaveMaterial(string path, Texture2D colorMap, Texture2D normalMap)
-        {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
-                AssetDatabase.CreateAsset(material, path);
-            }
-
-            material.SetTexture("_BaseMap", colorMap);
-            material.SetTexture("_BumpMap", normalMap);
-            material.EnableKeyword("_NORMALMAP");
+            material = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
+            material.SetTexture("_BaseMap", colors);
             // 1 is "no specular highlights".
             material.SetFloat("_SpecularHighlights", 1f);
             material.DisableKeyword("_SPECGLOSSMAP");
             material.DisableKeyword("_SPECULAR_COLOR");
             // The same faint glow as the pack's atlas material.
-            material.SetTexture("_EmissionMap", colorMap);
+            material.SetTexture("_EmissionMap", colors);
             material.SetColor("_EmissionColor", new Color(0.1f, 0.1f, 0.1f));
             material.EnableKeyword("_EMISSION");
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-            EditorUtility.SetDirty(material);
+            AssetDatabase.CreateAsset(material, $"{CUT_EDGE_PATH}.mat");
             return material;
         }
 
@@ -455,9 +432,9 @@ namespace LaserSlice.Editor
                 points.Reverse();
             }
 
-            if (!IsConvex(points))
+            if (!IsValidOutline(points))
             {
-                Debug.LogError($"{collider.name}: The outline has no area or is not convex.", collider);
+                Debug.LogError($"{collider.name}: The outline has no area or crosses itself.", collider);
                 return;
             }
 

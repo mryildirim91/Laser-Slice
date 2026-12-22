@@ -50,7 +50,7 @@ A tap, a drag below the minimum screen distance, or a cut that splits nothing co
 
 ### Valid cuts
 
-- Use the finite drawn segment, beginning and ending where the player touched and released. For a body to split, that segment must cross its boundary twice and leave two viable fragments.
+- Use the finite drawn segment, beginning and ending where the player touched and released. Both ends must be outside the body, and the segment must pass right through it, leaving at least two viable fragments. A dented body can be passed through in more than one place, such as a head and a tail: every such place is cut, so one stroke can make three or more fragments from one toy.
 - A partial stroke that stops inside an object leaves it intact. A tangent that skims the edge also leaves it intact.
 - Static obstacles stay in place. The beam can visually pass over them and still affect eligible objects farther along the same segment. Give obstacles a distinct material and mounting detail to make their role readable.
 - Previously cut pieces follow the same rules as intact objects. The player can aim again as soon as the previous cut is applied. Moving fragments are valid targets.
@@ -105,17 +105,17 @@ Use a dynamic `Rigidbody2D` and a `PolygonCollider2D` for each toy and fragment.
 Keep the imported assets unchanged. Create separate gameplay prefabs outside `Assets/Low-Poly_Mega_Pack`. The source toys include a 3D `Rigidbody` and `MeshCollider`. Leave those components out of the gameplay prefabs, including their children. Use only the visual parts of the tool prefabs for hardware and scenery.
 
 1. Choose the view in the asset table and capture each toy's appearance in the Editor using the pack's [URP material](Assets/Low-Poly_Mega_Pack/Materials/Atlas_Warcool_v2.mat). Keep the lighting consistent across the set.
-2. Author a **convex 2D outline** for each template. Adapt the artwork to fill that outline, simplifying deep recesses around the duck's neck and wagon wheels. Check that a block resting on the duck's back appears to touch it. An empty area should never look cuttable or support a floating toy.
-3. Build a shallow mesh from the outline and map the prepared artwork onto its front face. Store the mapping in the original toy's local coordinates. Use the same outline for collisions, cut tests, and area accounting.
-4. On each split, rebuild both pieces from their clipped outlines. Preserve the original artwork coordinates so a cut through a letter leaves the correct portion on each half. Give new cut edges a narrow, contrasting bevel visible from the front. Keep earlier cut edges visible when a piece is cut again.
+2. Author a **2D outline** for each template. It follows the toy's silhouette, including real dents such as the duck's nape and the gap under its bill, and its edges never cross. Simplify the wagon to a flat-topped box so its wheels cannot snag. Check that a block resting on the duck appears to touch it. An empty area should never look cuttable or support a floating toy.
+3. Show the toy's own 3D model, squashed to the piece depth and trimmed to the outline. Store the model in the original toy's local coordinates. Use the same outline for collisions, cut tests, and area accounting.
+4. On each split, trim the model to each new outline, so a cut through a letter leaves the correct portion on each half. Cut faces stay open, because the camera looks along them. Give new cut edges a narrow, contrasting strip visible from the front. Keep earlier cut edges visible when a piece is cut again.
 
 ### Cutting one or more bodies
 
 Validate the split on a single alphabet block before testing the duck and wagon. Apply the same rules to all three templates and their fragments.
 
 1. Convert the touch segment into board coordinates. On the next simulation update, take a snapshot of the intersected bodies and resolve the stroke against their current transforms.
-2. For each candidate, check that the finite segment crosses the polygon cleanly twice. Clip the polygon against the cut line to compute the two resulting outlines. Reject cuts that yield invalid shapes or fragments below the minimum area or thickness.
-3. If at least one body has a valid split, spend one move. Replace each eligible parent with its two fragments together, before the next physics step. A fragment created by the current cut becomes eligible on the next gesture.
+2. For each candidate, find every place where the finite segment passes right through the outline, and split the outline along all of them. Skip a place that would leave a fragment below the minimum area or thickness, and still cut the others.
+3. If at least one body has a valid split, spend one move. Replace each eligible parent with all of its fragments together, before the next physics step. A fragment created by the current cut becomes eligible on the next gesture.
 4. Use each outline for the fragment collider and the visible cut geometry. Preserve the parent material and position. Give each piece mass in proportion to its area and preserve the parent motion at the fragment centroid so a moving piece continues along the same path. Gravity and contacts produce the main separation.
 5. Preserve the parent's total contribution to the collection target. Assign the first child's contribution from its share of the parent shape and give the second child the remainder. Keep cosmetic crumbs separate from physical and scoring fragments.
 
@@ -130,7 +130,7 @@ On retry, restore from the original level definition and clear all runtime piece
 ### Device checks
 
 - Use one simulation path for editor mouse input and phone touch input where practical.
-- Start with small convex hulls and a bounded number of fragments. Profile the busiest layout on a representative Android phone before adding denser piles or elaborate effects.
+- Start with simple outlines (about 20 corners at most) and a bounded number of fragments. Profile the busiest layout on a representative Android phone before adding denser piles or elaborate effects.
 - Aim for 60 fps on the selected target device during a representative cascade. Capture the test device and peak fragment count when reporting results.
 - Check the top HUD, cut preview, narrowest opening, and bottom collector on both a tall phone and a shorter portrait aspect ratio.
 
@@ -149,11 +149,11 @@ Take the toy colors from the pack's shared atlas. Use a muted board and darker h
 
 ## 8. Scope and delivery plan
 
-The first build includes aim, slice, physics, collection, six levels, pause, retry, and basic completion feedback. It uses a single board theme and progression through the six layouts. Defer boosters, ads, purchases, story, cosmetics, online features, and arbitrary 3D mesh cutting until the core is validated.
+The first build includes aim, slice, physics, collection, six levels, pause, retry, and basic completion feedback. It uses a single board theme and progression through the six layouts. Defer boosters, ads, purchases, story, cosmetics, online features, and arbitrary 3D mesh cutting until the core is validated. Pieces show trimmed 3D models, but every cut is flat.
 
 | Working days | Developer A | Developer B | Shared checkpoint |
 | --- | --- | --- | --- |
-| 1–2 | Touch input, cut preview, convex split on a test block | Prepare the alphabet block, board, camera, fixed obstacles, and collector | Cut through a letter on a phone and follow both halves into the collector. |
+| 1–2 | Touch input, cut preview, split on a test block | Prepare the alphabet block, board, camera, fixed obstacles, and collector | Cut through a letter on a phone and follow both halves into the collector. |
 | 3–5 | Repeat cuts, starting mass, move rules, scoring, retry | Prepare the duck and wagon, first layouts, split and collection feedback | Play the block, duck, and support-release levels from start to finish. |
 | 6–8 | Edge cases, final-cut settlement, frame profiling | Finish six layouts, tutorial and HUD, feedback polish | Test the complete sequence on a target phone. |
 | 9–10 if needed | Fix cut or accounting issues | Tune geometry, readability, and device layout | Run an observed playtest and record findings. |

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LaserSlice.Gameplay
 {
     // One piece: a whole toy or a fragment of one. The outline stays in the toy's original local space,
-    // so the artwork cannot drift over repeated cuts.
+    // so the model cannot drift over repeated cuts.
     [RequireComponent(typeof(Rigidbody2D), typeof(PolygonCollider2D))]
     public class CuttableBody : MonoBehaviour
     {
@@ -81,10 +81,9 @@ namespace LaserSlice.Gameplay
             _mesh = new Mesh { name = "Fragment" };
             _mesh.MarkDynamic();
             GetComponentInChildren<MeshFilter>().sharedMesh = _mesh;
-            // The solid model keeps its own material; the second one colours the cut edges.
-            GetComponentInChildren<MeshRenderer>().sharedMaterials = _template.SolidMesh != null
-                ? new[] { _template.SolidMaterial, _template.Material }
-                : new[] { _template.Material };
+            // The model, then the cut edges.
+            GetComponentInChildren<MeshRenderer>().sharedMaterials =
+                new[] { _template.ModelMaterial, _template.CutEdgeMaterial };
 
             Rebuild();
         }
@@ -93,14 +92,7 @@ namespace LaserSlice.Gameplay
         {
             _collider.pathCount = 1;
             _collider.SetPath(0, _outline);
-            if (_template.SolidMesh != null)
-            {
-                _meshBuilder.BuildSolid(_mesh, _outline, _cutEdges, _template, _size, _settings);
-            }
-            else
-            {
-                _meshBuilder.Build(_mesh, _outline, _cutEdges, _template, _size, _settings);
-            }
+            _meshBuilder.Build(_mesh, _outline, _cutEdges, _template, _size, _settings);
         }
 
         private void OnDestroy()

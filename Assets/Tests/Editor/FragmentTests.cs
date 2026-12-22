@@ -19,6 +19,7 @@ namespace LaserSlice.Tests.Editor
         private PhysicsScene2D _physics;
         private SliceSettings _settings;
         private CuttableTemplate _template;
+        private Mesh _model;
         private PieceField _field;
 
         [SetUp]
@@ -30,13 +31,13 @@ namespace LaserSlice.Tests.Editor
 
             _settings = ScriptableObject.CreateInstance<SliceSettings>();
             _template = ScriptableObject.CreateInstance<CuttableTemplate>();
+            _model = SlabModel();
             _template.Initialize(new Vector2[]
                 {
                     new(-0.44f, -0.5f), new(0.44f, -0.5f), new(0.5f, -0.44f), new(0.5f, 0.44f),
                     new(0.44f, 0.5f), new(-0.44f, 0.5f), new(-0.5f, 0.44f), new(-0.5f, -0.44f)
                 },
-                null, new Rect(-0.53f, -0.53f, 1.06f, 1.06f), new Rect(0f, 0f, 1f, 0.9375f),
-                new Vector2(0.17f, 0.97f), new Vector2(0.5f, 0.97f), new Vector2(0.83f, 0.97f));
+                _model, null, null);
 
             var prefab = CreatePiece("Prefab", new Vector2(100f, 100f));
             _field = CreateObject("Field", Vector2.zero).AddComponent<PieceField>();
@@ -57,6 +58,30 @@ namespace LaserSlice.Tests.Editor
             EditorSceneManager.ClosePreviewScene(_scene);
             Object.DestroyImmediate(_settings);
             Object.DestroyImmediate(_template);
+            Object.DestroyImmediate(_model);
+        }
+
+        // A front and a back face, wider than any outline here, so the outline does all the trimming. Each
+        // point's UV is its position.
+        private static Mesh SlabModel()
+        {
+            var corners = new Vector2[] { new(-0.6f, -0.6f), new(-0.6f, 0.6f), new(0.6f, 0.6f), new(0.6f, -0.6f) };
+            var vertices = new Vector3[8];
+            var normals = new Vector3[8];
+            var uvs = new Vector2[8];
+            for (var i = 0; i < 8; i++)
+            {
+                var isFront = i < 4;
+                vertices[i] = new Vector3(corners[i % 4].x, corners[i % 4].y, isFront ? -0.5f : 0.5f);
+                normals[i] = isFront ? Vector3.back : Vector3.forward;
+                uvs[i] = corners[i % 4];
+            }
+
+            return new Mesh
+            {
+                vertices = vertices, normals = normals, uv = uvs,
+                triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6 }
+            };
         }
 
         private GameObject CreateObject(string name, Vector2 position)
@@ -147,7 +172,7 @@ namespace LaserSlice.Tests.Editor
         }
 
         [Test]
-        public void ColliderAndArtwork_FollowTheSameOutline()
+        public void ColliderAndModel_FollowTheSameOutline()
         {
             AddBlock(Vector2.zero);
 
@@ -156,15 +181,20 @@ namespace LaserSlice.Tests.Editor
             foreach (var piece in _field.Pieces)
             {
                 var path = piece.GetComponent<PolygonCollider2D>().GetPath(0);
-                var mesh = piece.GetComponentInChildren<MeshFilter>().sharedMesh;
                 Assert.AreEqual(piece.Outline.Count, path.Length);
                 for (var i = 0; i < path.Length; i++)
                 {
-                    var point = piece.Outline[i];
-                    Assert.Less(Vector2.Distance(point, path[i]), 0.0001f);
-                    // The front face comes first. Its artwork depends only on the local position.
-                    Assert.Less(Vector2.Distance(point, mesh.vertices[i]), 0.0001f);
-                    Assert.Less(Vector2.Distance(_template.ArtworkUv(point / BLOCK_SIZE), mesh.uv[i]), 0.0001f);
+                    Assert.Less(Vector2.Distance(piece.Outline[i], path[i]), 0.0001f);
+                }
+
+                var area = PolygonSlicer.Area(piece.Outline);
+                Assert.AreEqual(area, FrontFaceArea(piece), area * 0.001f);
+
+                // The model stays where it was in the toy, so its colours depend only on the local position.
+                var mesh = piece.GetComponentInChildren<MeshFilter>().sharedMesh;
+                foreach (var index in mesh.GetTriangles(0))
+                {
+                    Assert.Less(Vector2.Distance((Vector2)mesh.vertices[index] / BLOCK_SIZE, mesh.uv[index]), 0.0001f);
                 }
             }
         }
@@ -190,6 +220,53 @@ namespace LaserSlice.Tests.Editor
             }
 
             Assert.AreEqual(2, piecesWithBothCuts);
+        }
+
+        [Test]
+        public void DentedPiece_CutAcrossBothArms_BecomesThreeBodiesWithMatchingFaces()
+        {
+            // A U: two arms with a dent between them.
+            _template.Initialize(new Vector2[]
+                {
+                    new(-0.5f, -0.5f), new(0.5f, -0.5f), new(0.5f, 0.5f), new(0.2f, 0.5f),
+                    new(0.2f, 0f), new(-0.2f, 0f), new(-0.2f, 0.5f), new(-0.5f, 0.5f)
+                },
+                _model, null, null);
+            var block = AddBlock(Vector2.zero);
+            var area = PolygonSlicer.Area(block.Outline);
+
+            Assert.IsTrue(_field.Cut(new Vector2(-5f, 0.75f), new Vector2(5f, 0.75f)));
+
+            Assert.AreEqual(3, _field.Pieces.Count);
+            var total = 0f;
+            foreach (var piece in _field.Pieces)
+            {
+                var pieceArea = PolygonSlicer.Area(piece.Outline);
+                total += pieceArea;
+                Assert.AreEqual(pieceArea, piece.Body.mass, pieceArea * 0.01f);
+                Assert.AreEqual(pieceArea, FrontFaceArea(piece), pieceArea * 0.001f);
+            }
+
+            Assert.AreEqual(area, total, area * 0.0001f);
+        }
+
+        // The area of the model's triangles that face the camera. The first submesh is the model.
+        private static float FrontFaceArea(CuttableBody piece)
+        {
+            var mesh = piece.GetComponentInChildren<MeshFilter>().sharedMesh;
+            var vertices = mesh.vertices;
+            var triangles = mesh.GetTriangles(0);
+            var total = 0f;
+            for (var i = 0; i < triangles.Length; i += 3)
+            {
+                Vector2 a = vertices[triangles[i]];
+                Vector2 b = (Vector2)vertices[triangles[i + 1]] - a;
+                Vector2 c = (Vector2)vertices[triangles[i + 2]] - a;
+                // Front faces are clockwise.
+                total += Mathf.Max(0f, (b.y * c.x - b.x * c.y) * 0.5f);
+            }
+
+            return total;
         }
 
         [Test]

@@ -24,9 +24,3 @@ MonoBehaviour:
   _cropTop: 0
   _stretchToAspect: 0
   _keepOutline: 0
-  _fillColor: {r: 0.937, g: 0.204, b: 0.141, a: 1}
-  _lowerFillColor: {r: 0.16, g: 0.11, b: 0.14, a: 1}
-  _lowerFillHeight: 0
-  _sideColor: {r: 0.62, g: 0.13, b: 0.09, a: 1}
-  _cutColor: {r: 1, g: 0.93, b: 0.76, a: 1}
-  _cutLineColor: {r: 0.22, g: 0.14, b: 0.1, a: 1}

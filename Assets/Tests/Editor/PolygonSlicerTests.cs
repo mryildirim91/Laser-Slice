@@ -10,12 +10,9 @@ namespace LaserSlice.Tests.Editor
         private const float MINIMUM_AREA = 0.08f;
         private const float MINIMUM_WIDTH = 0.18f;
 
-        private readonly List<Vector2> _left = new();
-        private readonly List<bool> _leftCut = new();
-        private readonly List<Vector2> _right = new();
-        private readonly List<bool> _rightCut = new();
+        private readonly List<SlicedOutline> _pieces = new();
 
-        // A size-3 block with small chamfers, and a lopsided hexagon.
+        // A size-3 block with small chamfers, a lopsided hexagon, and a U with a deep dent between two arms.
         private static readonly Vector2[][] OUTLINES =
         {
             new Vector2[]
@@ -27,39 +24,70 @@ namespace LaserSlice.Tests.Editor
             {
                 new(-1.9f, -0.6f), new(-0.4f, -1.2f), new(1.6f, -0.9f), new(2.1f, 0.4f),
                 new(0.3f, 1.3f), new(-1.5f, 0.8f)
+            },
+            new Vector2[]
+            {
+                new(-2f, -1.5f), new(2f, -1.5f), new(2f, 1.5f), new(1f, 1.5f),
+                new(0.6f, -0.2f), new(-0.6f, -0.2f), new(-1f, 1.5f), new(-2f, 1.5f)
             }
         };
+
+        private const int DENTED = 2;
 
         private static List<Vector2> Outline(int index) => new(OUTLINES[index]);
 
         private static List<bool> Flags(int count) => new(new bool[count]);
 
-        private bool Cut(List<Vector2> points, List<bool> flags, Vector2 start, Vector2 end)
+        private int Cut(List<Vector2> points, List<bool> flags, Vector2 start, Vector2 end)
         {
-            if (!PolygonSlicer.SegmentCrosses(points, start, end))
-            {
-                return false;
-            }
-
-            PolygonSlicer.Split(points, flags, start, end, _left, _leftCut, _right, _rightCut);
-            return PolygonSlicer.IsViable(_left, MINIMUM_AREA, MINIMUM_WIDTH)
-                && PolygonSlicer.IsViable(_right, MINIMUM_AREA, MINIMUM_WIDTH);
+            return PolygonSlicer.Split(points, flags, start, end, MINIMUM_AREA, MINIMUM_WIDTH, _pieces);
         }
 
-        private static void AssertValid(List<Vector2> points, List<bool> flags)
+        private void AssertValidPieces(int count, float expectedArea)
         {
-            Assert.AreEqual(points.Count, flags.Count);
-            Assert.Greater(PolygonSlicer.Area(points), 0f, "Winding must stay counter-clockwise");
-
-            for (var i = 0; i < points.Count; i++)
+            var total = 0f;
+            for (var piece = 0; piece < count; piece++)
             {
-                var a = points[i];
-                var b = points[(i + 1) % points.Count];
-                var c = points[(i + 2) % points.Count];
-                Assert.GreaterOrEqual(Vector2.Distance(a, b), PolygonSlicer.ON_LINE_DISTANCE * 0.99f);
-                var turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-                Assert.GreaterOrEqual(turn, -0.00001f, "Outline must stay convex");
+                var points = _pieces[piece].Points;
+                Assert.AreEqual(points.Count, _pieces[piece].CutEdges.Count);
+                Assert.Greater(PolygonSlicer.Area(points), 0f, "Winding must stay counter-clockwise");
+                Assert.IsTrue(PolygonSlicer.IsSimple(points), "Edges must not cross");
+                for (var i = 0; i < points.Count; i++)
+                {
+                    Assert.GreaterOrEqual(Vector2.Distance(points[i], points[(i + 1) % points.Count]),
+                        PolygonSlicer.ON_LINE_DISTANCE * 0.99f);
+                }
+
+                AssertTrianglesCover(points);
+                total += PolygonSlicer.Area(points);
             }
+
+            Assert.AreEqual(expectedArea, total, expectedArea * 0.0001f);
+        }
+
+        // The face of a piece: the triangles add up to the outline, so none lies in a dent.
+        private static void AssertTrianglesCover(List<Vector2> points)
+        {
+            var triangles = new List<int>();
+            PolygonSlicer.Triangulate(points, triangles);
+
+            var total = 0f;
+            for (var i = 0; i < triangles.Count; i += 3)
+            {
+                var area = PolygonSlicer.Area(new List<Vector2>
+                {
+                    points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]]
+                });
+                Assert.GreaterOrEqual(area, -0.00001f);
+                total += area;
+            }
+
+            Assert.AreEqual(PolygonSlicer.Area(points), total, PolygonSlicer.Area(points) * 0.0001f);
+        }
+
+        private bool HasPoint(int piece, Vector2 point)
+        {
+            return _pieces[piece].Points.Exists(other => Vector2.Distance(other, point) < 0.0001f);
         }
 
         [Test]
@@ -67,40 +95,25 @@ namespace LaserSlice.Tests.Editor
         {
             var points = Outline(0);
 
-            Assert.IsTrue(Cut(points, Flags(points.Count), new Vector2(0f, -3f), new Vector2(0f, 3f)));
+            Assert.AreEqual(2, Cut(points, Flags(points.Count), new Vector2(0f, -3f), new Vector2(0f, 3f)));
 
-            Assert.AreEqual(PolygonSlicer.Area(_left), PolygonSlicer.Area(_right), 0.0001f);
-            Assert.AreEqual(1, _leftCut.FindAll(cut => cut).Count);
-            Assert.AreEqual(1, _rightCut.FindAll(cut => cut).Count);
-            Assert.Less(PolygonSlicer.Centroid(_left).x, 0f);
-            Assert.Greater(PolygonSlicer.Centroid(_right).x, 0f);
+            Assert.AreEqual(PolygonSlicer.Area(_pieces[0].Points), PolygonSlicer.Area(_pieces[1].Points), 0.0001f);
+            Assert.AreEqual(1, _pieces[0].CutEdges.FindAll(cut => cut).Count);
+            Assert.AreEqual(1, _pieces[1].CutEdges.FindAll(cut => cut).Count);
+            Assert.Less(PolygonSlicer.Centroid(_pieces[0].Points).x * PolygonSlicer.Centroid(_pieces[1].Points).x, 0f);
         }
 
-        [Test]
-        public void DiagonalCut_ThroughTwoVertices_ConservesArea()
+        [TestCase(0f)]
+        [TestCase(0.004f)] // just beside the two corners
+        public void DiagonalCut_ThroughTwoVertices_ConservesArea(float offset)
         {
             var points = Outline(0);
-            var area = PolygonSlicer.Area(points);
+            var beside = new Vector2(offset, 0f);
 
-            Assert.IsTrue(Cut(points, Flags(points.Count), points[0] * 2f, points[4] * 2f));
+            var count = Cut(points, Flags(points.Count), points[0] * 2f + beside, points[4] * 2f + beside);
 
-            Assert.AreEqual(area, PolygonSlicer.Area(_left) + PolygonSlicer.Area(_right), area * 0.0001f);
-            AssertValid(_left, _leftCut);
-            AssertValid(_right, _rightCut);
-        }
-
-        [Test]
-        public void CutPassingJustBesideAVertex_ConservesArea()
-        {
-            var points = Outline(0);
-            var area = PolygonSlicer.Area(points);
-            var offset = new Vector2(0.004f, 0f);
-
-            Assert.IsTrue(Cut(points, Flags(points.Count), points[0] * 2f + offset, points[4] * 2f + offset));
-
-            Assert.AreEqual(area, PolygonSlicer.Area(_left) + PolygonSlicer.Area(_right), area * 0.0001f);
-            AssertValid(_left, _leftCut);
-            AssertValid(_right, _rightCut);
+            Assert.AreEqual(2, count);
+            AssertValidPieces(count, PolygonSlicer.Area(points));
         }
 
         [TestCase(0f, -1.5f, 0f)]   // along the bottom edge
@@ -112,7 +125,7 @@ namespace LaserSlice.Tests.Editor
             var start = new Vector2(x - 3f, y - rise);
             var end = new Vector2(x + 3f, y + rise);
 
-            Assert.IsFalse(Cut(points, Flags(points.Count), start, end));
+            Assert.AreEqual(0, Cut(points, Flags(points.Count), start, end));
         }
 
         [TestCase(0f, -3f, 0f, 0f, TestName = "Partial stroke")]
@@ -126,7 +139,7 @@ namespace LaserSlice.Tests.Editor
         {
             var points = Outline(0);
 
-            Assert.IsFalse(Cut(points, Flags(points.Count), new Vector2(startX, startY), new Vector2(endX, endY)));
+            Assert.AreEqual(0, Cut(points, Flags(points.Count), new Vector2(startX, startY), new Vector2(endX, endY)));
         }
 
         [Test]
@@ -134,11 +147,72 @@ namespace LaserSlice.Tests.Editor
         {
             var points = new List<Vector2> { new(0f, 0f), new(1f, 0f), new(1f, 1f), new(0f, 1f) };
 
-            Assert.IsFalse(PolygonSlicer.SegmentCrosses(points, new Vector2(0f, 2f), new Vector2(2f, 0f)));
+            Assert.AreEqual(0, Cut(points, Flags(points.Count), new Vector2(0f, 2f), new Vector2(2f, 0f)));
+        }
+
+        [Test]
+        public void StrokeThroughBothArms_MakesThreePieces()
+        {
+            var points = Outline(DENTED);
+
+            var count = Cut(points, Flags(points.Count), new Vector2(-3f, 1f), new Vector2(3f, 1f));
+
+            Assert.AreEqual(3, count);
+            AssertValidPieces(count, PolygonSlicer.Area(points));
+        }
+
+        [Test]
+        public void StrokeStoppingInTheDent_CutsOnlyTheArmItPassed()
+        {
+            var points = Outline(DENTED);
+
+            var count = Cut(points, Flags(points.Count), new Vector2(-3f, 1f), new Vector2(0f, 1f));
+
+            Assert.AreEqual(2, count);
+            AssertValidPieces(count, PolygonSlicer.Area(points));
+            // The top of the other arm is still joined to the base.
+            var right = HasPoint(0, new Vector2(2f, 1.5f)) ? 0 : 1;
+            Assert.IsTrue(HasPoint(right, new Vector2(2f, -1.5f)));
+        }
+
+        [TestCase(-0.3f, 1f, 0.3f, 1f, TestName = "Only across the dent")]
+        [TestCase(-3f, 1f, 1.5f, 1f, TestName = "Ending inside the second arm")]
+        public void InvalidStroke_OnADentedOutline_CutsNothing(float startX, float startY, float endX, float endY)
+        {
+            var points = Outline(DENTED);
+
+            Assert.AreEqual(0, Cut(points, Flags(points.Count), new Vector2(startX, startY), new Vector2(endX, endY)));
+        }
+
+        [Test]
+        public void CutThatWouldLeaveACrumb_IsSkipped_AndTheOtherStillCuts()
+        {
+            var points = Outline(DENTED);
+
+            // Nicks the inner tip of the left arm and takes a large part off the right one.
+            var count = Cut(points, Flags(points.Count), new Vector2(-3f, 2f), new Vector2(3f, 0.2f));
+
+            Assert.AreEqual(2, count);
+            AssertValidPieces(count, PolygonSlicer.Area(points));
+            var left = HasPoint(0, new Vector2(-1f, 1.5f)) ? 0 : 1;
+            Assert.IsTrue(HasPoint(left, new Vector2(-2f, -1.5f)), "The left tip must stay on");
+        }
+
+        [Test]
+        public void CutThroughCornersOfADentedOutline_ConservesArea()
+        {
+            var points = Outline(DENTED);
+
+            // Through the outer corner (-2, -1.5) and the dent's corner (0.6, -0.2).
+            var count = Cut(points, Flags(points.Count), new Vector2(-4f, -2.5f), new Vector2(4f, 1.5f));
+
+            Assert.GreaterOrEqual(count, 2);
+            AssertValidPieces(count, PolygonSlicer.Area(points));
         }
 
         [TestCase(0)]
         [TestCase(1)]
+        [TestCase(DENTED)]
         public void RandomCuts_ConserveAreaAndStayValid(int outlineIndex)
         {
             var random = new System.Random(1234 + outlineIndex);
@@ -152,15 +226,14 @@ namespace LaserSlice.Tests.Editor
                 var through = RandomPoint(random, 1.5f);
                 var angle = (float)random.NextDouble() * Mathf.PI * 2f;
                 var reach = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 10f;
-                if (!Cut(points, flags, through - reach, through + reach))
+                var count = Cut(points, flags, through - reach, through + reach);
+                if (count == 0)
                 {
                     continue;
                 }
 
                 accepted++;
-                Assert.AreEqual(area, PolygonSlicer.Area(_left) + PolygonSlicer.Area(_right), area * 0.0001f);
-                AssertValid(_left, _leftCut);
-                AssertValid(_right, _rightCut);
+                AssertValidPieces(count, area);
             }
         }
 
@@ -178,15 +251,15 @@ namespace LaserSlice.Tests.Editor
                 var through = PolygonSlicer.Centroid(points) + RandomPoint(random, 0.3f);
                 var angle = (float)random.NextDouble() * Mathf.PI * 2f;
                 var reach = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 100f;
-                if (!Cut(points, flags, through - reach, through + reach))
+                if (Cut(points, flags, through - reach, through + reach) == 0)
                 {
                     continue;
                 }
 
                 cuts++;
-                var keepLeft = PolygonSlicer.Area(_left) >= PolygonSlicer.Area(_right);
-                var childPoints = new List<Vector2>(keepLeft ? _left : _right);
-                var childFlags = new List<bool>(keepLeft ? _leftCut : _rightCut);
+                var largest = PolygonSlicer.Area(_pieces[0].Points) >= PolygonSlicer.Area(_pieces[1].Points) ? 0 : 1;
+                var childPoints = new List<Vector2>(_pieces[largest].Points);
+                var childFlags = new List<bool>(_pieces[largest].CutEdges);
                 AssertInheritedFlags(points, flags, childPoints, childFlags);
                 points = childPoints;
                 flags = childFlags;

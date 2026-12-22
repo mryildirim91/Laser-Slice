@@ -61,7 +61,7 @@ Every pack prefab is a root plus one child carrying `MeshFilter`, `MeshRenderer`
 
 ## 2. Technical feasibility assessment
 
-**Verdict: feasible with the spec's approach, plus the amendments below.** Convex clipping is simple and cheap. The difficulty is in art preparation and level geometry, not the algorithm.
+**Verdict: feasible with the spec's approach, plus the amendments below.** Clipping flat outlines is simple and cheap. The difficulty is in art preparation and level geometry, not the algorithm.
 
 ### Finding A: centre cuts can lock into an arch [S]
 
@@ -86,7 +86,7 @@ A 4.4 × 2.3 wagon is roughly 70% of Level 3's material even with three small bl
 |---|---|
 | Box2D reproduces the arch and peg results | Phase 3 gate |
 | Outlines of 9+ vertices (split into several shapes) do not snag at internal seams | Phase 5 |
-| Filled duck and wagon art reads well at phone size | Phase 4 gate |
+| The duck and wagon read well at phone size (not checked yet) | Phase 4 gate |
 | 2D physics can be stepped in an Editor preview scene for tests | Phase 3; fallback is Play Mode |
 | Cancelled touches do not arrive as a normal release | Phase 3 on device |
 | 60 fps on the chosen Android phone (**you need to name the device**) | Phases 3 and 11 |
@@ -97,10 +97,10 @@ A 4.4 × 2.3 wagon is roughly 70% of Level 3's material even with three small bl
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | **Keep the spec's method:** bake each toy's front view to a texture, then rebuild every fragment from its 2D outline | See comparison below |
-| 2 | **Capture colour and normals**, not lit colour | Pieces rotate as they fall. Baked light would rotate with them; a normal map keeps lighting correct |
-| 3 | **Fill the gap** between silhouette and convex outline with body colour in the bake | What you see is exactly what collides |
-| 4 | Vertices always stay in the **original toy's local space** | UV is a direct function of position, so art cannot drift over repeated cuts |
+| 1 | **Show the trimmed 3D model**, with physics on a flat 2D outline (changed after Phase 4: the baked picture left a fringe around toys). Each piece is rebuilt from its outline and the original model | See comparison below |
+| 2 | **Use the pack's own material** on the trimmed model, so pieces are lit like the original toys | Lighting stays correct as pieces rotate, with nothing extra to bake |
+| 3 | **Outlines follow the silhouette, dents included** (changed after Phase 4, see `duck-outline-plan.md`). A traced outline is pushed out just far enough to hold the whole model, and nothing is filled in | A filled convex duck showed yellow wedges and supported blocks on empty air |
+| 4 | Vertices always stay in the **original toy's local space** | The model is trimmed where it sits, so it cannot drift over repeated cuts |
 | 5 | On a cut, the parent object becomes child A; child B comes from a pool | One pooled object per split, no destroy churn, no leftover duplicate |
 | 6 | Cut and collection run in **one `FixedUpdate`, collect first, then cut** | Gives the fixed order the spec asks for |
 | 7 | Collection is a **position check only**, no trigger | `centre of mass.y < line` cannot be tunnelled through and cannot fire twice |
@@ -114,16 +114,16 @@ A 4.4 × 2.3 wagon is roughly 70% of Level 3's material even with three small bl
 
 ### Slicing approach compared
 
-| | Baked art + outline (chosen) | Clip the real 3D mesh |
+| | Baked art + outline (first choice, replaced) | Trimmed 3D model + outline (chosen) |
 |---|---|---|
-| Look under a straight-on orthographic camera | Same, once normals are baked | Same: no parallax exists to reveal real depth |
-| Work per cut | ~10-vertex polygon | 200–500 triangles, growing with each cut |
-| Repeated cuts | Exact, no accumulated error | Slivers and split triangles accumulate |
-| Gaps in the silhouette | Filled in the bake | Need extra filler geometry anyway |
+| Look under a straight-on orthographic camera | Same, once normals are baked | Same as the source toy |
+| Work per cut | ~10-vertex polygon | 200–500 model triangles trimmed for each new piece |
+| Repeated cuts | Exact, no accumulated error | Same: each piece is trimmed from the original model again |
+| Gaps in the silhouette | Filled in the bake, which showed as a fringe | None: only the model is drawn |
 | Cost | A bake tool, ~1024² textures | Read/Write mesh copies, more runtime code |
-| Spec | Matches | Explicitly deferred |
+| Spec | Matched the first spec | Spec updated |
 
-Fallback if the baked look disappoints at the Phase 4 gate: overlay the real mesh, clipped, on the same outlines. Physics, scoring and tests would not change.
+The baked picture was built first and left a fringe where the outline was wider than the toy, so pieces now show the trimmed model. Physics, scoring and tests did not change.
 
 ---
 
@@ -140,7 +140,7 @@ Fifteen small runtime classes, all concrete. No interfaces: nothing has two impl
 | `Gameplay.CuttableBody` | MonoBehaviour | One piece: outline, cut-edge flags, contribution, Rigidbody2D, PolygonCollider2D, mesh |
 | `Gameplay.PolygonSlicer` | static | Pure maths: clip, segment test, area, centroid, minimum width |
 | `Gameplay.FragmentMeshBuilder` | plain class | Fills a mesh from outline and flags using reused lists |
-| `Gameplay.CuttableTemplate` | ScriptableObject | Outline, material, UV mapping, depth |
+| `Gameplay.CuttableTemplate` | ScriptableObject | Outline, model copy, model material, cut-edge material |
 | `Gameplay.SliceSettings` | ScriptableObject | Tuning values: guards, budget, settle times |
 | `Gameplay.Level` | MonoBehaviour on prefab root | Moves, target, optional guide line, verified cuts |
 | `Gameplay.CutInput` | MonoBehaviour | Pointer events to a board-space segment |
@@ -149,7 +149,7 @@ Fifteen small runtime classes, all concrete. No interfaces: nothing has two impl
 | `Gameplay.BoardEffects` | MonoBehaviour | Pooled particles, collector highlight |
 | `UI.HudView`, `UI.PanelsView` | MonoBehaviour | Display and button wiring only |
 | `Services.Haptics` | static | Optional light tap, Phase 10 |
-| `Editor.ToyArtworkBaker` | Editor tool | Bakes art, outline, material |
+| `Editor.ToyArtworkBaker` | Editor tool | Saves a readable model copy and the outline |
 
 ### Data ownership and lifecycle
 
@@ -247,8 +247,8 @@ Third-party folders stay untouched. Paths below are under `Assets/Low-Poly_Mega_
 |---|---|---|---|---|---|
 | Block, letters | `cube_ABCDFE` | `Toys-Low_Poly_Big_Pack/cube_ABCDFE.prefab` | Front view only | Bake `A` (+Y) and `F` (+Z) | Runtime outline: square, small chamfers |
 | Block, numbers | `cube_567890` | `Toys-Low_Poly_Big_Pack/cube_567890.prefab` | Front view only | Bake `0` (+Z), plus one more face if wanted | Same outline as letters |
-| Duck | `duckRubber` | `Toys-Low_Poly_Big_Pack/duckRubber.prefab` | Fill nape and under-bill with body orange | Bake from +X, outline ≤ 12 vertices | Runtime outline |
-| Wagon | `trainTrailer_1` | `Toys-Low_Poly_Big_Pack/trainTrailer_1.prefab` | Lengthen midspan, crop couplers and studs, fill below chassis dark | Bake from +X, flat-topped outline | Runtime outline |
+| Duck | `duckRubber` | `Toys-Low_Poly_Big_Pack/duckRubber.prefab` | Real shape, nape and under-bill dents kept | Bake from +X, outline traced, ≤ 20 corners | Runtime outline |
+| Wagon | `trainTrailer_1` | `Toys-Low_Poly_Big_Pack/trainTrailer_1.prefab` | Lengthen midspan, crop couplers and studs | Bake from +X, flat-topped outline | Runtime outline |
 | Peg face | `bolt` | `Tools-Low_Poly_Big_Pack/bolt.prefab` | Visual child only, rotate head to camera | Nested in `Peg` prefab | Peg disc: yes |
 | Ramp ends | `hex_nut` | `Tools-Low_Poly_Big_Pack/hex_nut.prefab` | Visual child only | Nested in `Ramp` prefab | Ramp bar: yes |
 | Scenery | `wooden_toolbox`, `hammer`, `paint_brush`, `cable_reel` | `Tools-Low_Poly_Big_Pack/<name>.prefab` | Visual child only, on the frame | Placed in `Board` prefab | No |
@@ -262,11 +262,9 @@ Third-party folders stay untouched. Paths below are under `Assets/Low-Poly_Mega_
 ### Bake process (`ToyArtworkBaker`)
 
 1. Copy the source mesh in memory. Apply view direction, roll and the wagon's midspan stretch.
-2. Compute the convex hull and simplify it to the vertex limit. You can then edit the points on a `PolygonCollider2D` and copy them back.
-3. Clear to the fill colour and a flat normal, then draw the mesh twice with `ArtworkCapture.shader`: atlas colour, then view-space normal.
-4. Reserve a strip of the texture for the **cut-face and side colours**, so a fragment needs one material and one draw call.
-5. Save PNGs, material (Simple Lit, specular off, same 0.1 emission) and template under `Assets/Art/Toys/`.
-6. Report an error if the outline is not convex or has zero area.
+2. Make the outline: a chamfered square for blocks. For other toys, draw the silhouette with `ArtworkCapture.shader`, trace it and simplify it to the corner limit, then push each edge out until the whole model fits inside, so trimming never shaves the toy. You can edit the points on a `PolygonCollider2D` and copy them back.
+3. Report an error if the outline crosses itself or has zero area.
+4. Save the mesh copy and the template under `Assets/Art/Toys/`. Pieces show the model trimmed to their outlines, with the pack's own material.
 
 ### Layer Lab UI
 
@@ -296,7 +294,7 @@ flowchart TD
     A[Finger lifts: store board-space segment] --> B[Next FixedUpdate]
     B --> C[Collect pieces below the line]
     C --> D[For each live piece, snapshot count]
-    D --> E{Segment crosses outline twice,<br/>both ends outside?}
+    D --> E{Both ends outside and<br/>passes through somewhere?}
     E -- no --> D
     E -- yes --> F{Both fragments pass<br/>area and width guards?}
     F -- no --> D
@@ -314,25 +312,24 @@ flowchart TD
 ### Steps for one piece
 
 1. **To local space.** Convert the segment using `Rigidbody2D.position` and `rotation`, not the interpolated Transform.
-2. **Segment test.** Clip the finite segment against the convex outline. Require entry and exit strictly inside the segment. This rejects partial strokes, misses and tangents together.
-3. **Classify** each vertex by signed distance to the cut line. Within 0.0001 counts as on the line and goes to both sides, which avoids near-duplicate points.
-4. **Clip** both sides in one pass. Each edge carries a flag: original or cut. The new edge is flagged cut; edges split by the cut keep their flag.
-5. **Clean up.** Merge points closer than 0.005. Remove collinear points only when both edges have the same flag.
-6. **Guards.** Reject the split if either side has fewer than 3 points, area below the minimum, or minimum width below the limit. The piece stays whole.
+2. **Segment test.** Both ends of the segment must be outside the outline. Every stretch of the line inside the outline that the segment covers is one cut. This rejects partial strokes, misses and tangents together.
+3. **Avoid corners.** While any corner is within 0.005 of the cut line, shift the line by 0.01. Nothing then lies on the line, and no two points of a piece end up closer than 0.005.
+4. **Trace** the pieces: walk round the outline and jump along each cut. New edges are flagged cut; edges split by the cut keep their flag.
+5. **Count.** A dented piece can give three or more pieces from one stroke.
+6. **Guards.** A cut that would leave a piece with area below the minimum, or minimum width below the limit, is left out, and the stroke's other cuts still happen. Width is measured round the piece's convex hull.
 7. **Contribution.** A gets `parent × areaA / (areaA + areaB)`. B gets `parent − A`, so the sum is exact.
 8. **Mass** = area × density. Unity derives centre of mass and inertia from the collider.
 9. **Motion.** Read the parent's angular velocity and its point velocity at each child's centre of mass *before* changing anything. This conserves linear and angular momentum. No separating impulse (Finding A).
-10. **Collider.** `SetPath(0, List<Vector2>)`, the same points as the mesh.
+10. **Collider.** `SetPath(0, List<Vector2>)`, the same outline the mesh is trimmed to.
 
 ### Fragment mesh
 
 | Part | Geometry | Texture |
 |---|---|---|
-| Front face | Triangle fan over the outline | Baked art, UV from local position |
-| Cut edges | Outline clipped to a narrow band inside each cut edge, slightly in front, normal tilted outward | Cut colour strip |
-| Sides | One quad per edge, extruded back | Side colour. Mainly for shadows |
+| Body | The model's triangles trimmed to the ear-clipped outline | The pack's atlas material |
+| Cut edges | The trimmed triangles next to each cut edge, lifted slightly toward the camera | `CutEdge` material, shared by all toys |
 
-The band reuses the same clip function, so wedge tips and overlapping cuts need no special cases. Earlier cut edges stay visible because flags persist. Expect roughly 130 vertices for a heavily cut piece.
+Earlier cut edges stay visible because flags persist.
 
 ### Starting values (`SliceSettings`)
 
@@ -433,7 +430,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Prerequisites:** Phase 2 and a test phone.
 - **Tasks:**
   1. `PolygonSlicer` with its tests **first**.
-  2. `ToyArtworkBaker` v1: colour capture only, for blocks.
+  2. `ToyArtworkBaker`, for blocks.
   3. `CuttableTemplate`, `CuttableBody`, `FragmentMeshBuilder`, single-piece `PieceField.Cut`.
   4. `CutInput` and a plain preview line.
   5. Reproduce Finding A in Box2D: pegs at ±0.5 versus pegs at ±1.2.
@@ -448,20 +445,20 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
   - Both halves clear for centre cuts and ±10% offsets.
 - **Testing:** all slicer tests; 20 cuts by hand on the device; `Physics 2D` debugger to compare collider with mesh.
 - **Gate:** if centre cuts still jam on close-set pegs, or the visuals and colliders disagree, stop and fix here. Do not start Phase 4.
-- **Risks:** Box2D differs from my simulation; sRGB mistakes in the bake (compare with the source prefab side by side).
+- **Risks:** Box2D differs from my simulation.
 - **Effort:** Claude 20–30 min, you ~1 day.
 
 ### Phase 4 — Low-poly toy integration
 
 - **Objective:** duck and wagon are recognisable and honest about their shape.
 - **Prerequisites:** Phase 3 gate passed.
-- **Tasks:** baker v2 adds the normal map, gap fill, midspan stretch, cropping and hull simplification. Mesh builder adds tangents.
+- **Tasks:** baker adds midspan stretch, cropping, silhouette tracing and the model copy. Mesh builder trims the model. (The normal map, gap fill and tangents built first were removed later.)
 - **Files:** `ToyArtworkBaker.cs`, `ArtworkCapture.shader`, `FragmentMeshBuilder.cs`.
-- **Editor setup:** bake `Block_F`, `Block_0`, `Duck`, `Wagon`. Adjust outlines and fill colours. Target sizes: duck 3.8 wide, wagon 4.4 × 2.3.
-- **Deliverable:** five templates and a test scene showing each beside its source prefab.
+- **Editor setup:** bake `Block_F`, `Block_0`, `Duck`, `Wagon`. Adjust outlines. Target sizes: duck 3.8 wide, wagon 4.4 × 2.3.
+- **Deliverable:** five templates and a test scene.
 - **Acceptance:** all three toys recognisable at phone size. A block on the duck's back or wagon visibly touches it. A stroke beside the duck's neck or wheels, outside the outline, cuts nothing.
 - **Testing:** phone screenshot review; rotate a toy 180° and confirm light still comes from above.
-- **Gate:** if the filled duck looks wrong, tighten the outline and crop the bill or tail tips first; the mesh overlay in section 3 is the last resort.
+- **Gate result:** the filled duck did not pass. It got a dented outline and the trimmed 3D model instead (see `duck-outline-plan.md`).
 - **Risks:** this is the main art risk; allow tuning time.
 - **Effort:** Claude 15–20 min, you ~1 day.
 
@@ -475,7 +472,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Deliverable:** stress scene that survives aggressive slicing.
 - **Acceptance:** one stroke through three toys splits all three. Every invalid gesture in the spec cuts nothing. The budget is never exceeded. No console errors after 200 random cuts.
 - **Testing:** random-cut test, profiler check for zero managed allocation per cut after warm-up.
-- **Risks:** seam snags on outlines above 8 vertices. Fallback: lower the duck to 8 vertices.
+- **Risks:** seam snags on outlines above 8 vertices. Fallback: give the duck fewer corners.
 - **Effort:** Claude 15–20 min, you 3–4 h.
 
 ### Phase 6 — Collection, scoring, game states
@@ -550,7 +547,7 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Prerequisites:** Phases 8 and 9.
 - **Tasks:** cut flash and spark burst; collector highlight and particles, stronger when many pieces land together; progress tick; success beat before the panel; failed-cut dim. Optional: `Haptics` light tap using native calls (no package).
 - **Files:** `BoardEffects.cs`, `LaserBeam.cs`, `HudView.cs`, optionally `Haptics.cs` and a small iOS plugin.
-- **Editor setup:** particle prefabs using the baked palette; place scenery on the frame.
+- **Editor setup:** particle prefabs using the toys' colours; place scenery on the frame.
 - **Deliverable:** presentation-ready build.
 - **Acceptance:** beam and cut faces are readable over all three toys on the phone. The game remains fully readable with particles off.
 - **Testing:** view on the device at arm's length, in bright light.
@@ -582,12 +579,12 @@ Your conventions say tests only on request; this brief requests them. All automa
 |---|---|
 | Slicing | Centre, diagonal, through a vertex, along an edge, near-parallel to an edge |
 | Area | Children sum to the parent within 0.01%, over 1,000 random cuts of each outline |
-| Validity | Results convex, consistent winding, no points closer than the merge distance |
+| Validity | Outlines never cross themselves, consistent winding, no points closer than the merge distance |
 | Invalid cuts | Partial, tangent, miss, starting inside, below area or width guard |
 | Repeated cuts | 10 cuts in a row: flags kept, UVs unchanged for the same local point |
 | Contributions | Sum exactly preserved through splits and collection |
 | Motion | Linear and angular momentum equal before and after for a spinning, moving piece |
-| Sync | Collider points equal mesh outline points |
+| Sync | Collider points equal the outline, and the trimmed model's front area equals the outline's area |
 | Level data | Every level has moves, a reachable target, templates and no overlaps |
 | Solvability | Verified cuts replayed in a stepped physics scene reach the target |
 
@@ -626,11 +623,11 @@ These use `[UnityTest]` with `EnterPlayMode` from the Editor test assembly, sinc
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Halves arch and jam where a cut should clear | High | High | Layout rule in Finding A, low hardware friction, Phase 3 gate |
-| Filled duck or wagon looks wrong | Medium | High | Phase 4 gate, tight outlines, mesh overlay fallback |
+| Pieces hook into each other through dents and jam | Medium | Medium | Play the duck levels early; smooth the outline if jams feel unfair |
 | Level tuning overruns | High | Medium | Percentages in the Scene view, replay tests, adjust supports first |
 | Level 3 or 6 cannot reach target because the wagon dominates area | Medium | High | Plan the wagon's route first |
 | Collider and visual drift apart | Low | High | One outline drives both; sync test |
-| Seams on 9+ vertex outlines catch on pegs | Medium | Medium | 8-vertex fallback |
+| Seams on 9+ vertex outlines catch on pegs | Medium | Medium | Use fewer corners |
 | Pile never settles | Medium | Medium | Settle rule plus 12 s limit with a warning |
 | Cancelled touch fires a cut | Medium | Medium | Clear on focus loss; device test in Phase 3 |
 | Phone misses 60 fps | Low | Medium | Reduce MSAA, then shadows, then budget |

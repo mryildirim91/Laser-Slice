@@ -12,10 +12,8 @@ namespace LaserSlice.Gameplay
         [SerializeField] private List<CuttableBody> _pieces = new();
 
         private readonly FragmentMeshBuilder _meshBuilder = new();
-        private readonly List<Vector2> _leftPoints = new();
-        private readonly List<bool> _leftCutEdges = new();
-        private readonly List<Vector2> _rightPoints = new();
-        private readonly List<bool> _rightCutEdges = new();
+        private readonly List<SlicedOutline> _slices = new();
+        private readonly List<Vector2> _velocities = new();
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
 
@@ -39,7 +37,7 @@ namespace LaserSlice.Gameplay
             }
         }
 
-        // Splits the first piece the segment crosses completely. Returns false when nothing was split.
+        // Splits the first piece the segment passes through. Returns false when nothing was split.
         public bool Cut(Vector2 start, Vector2 end)
         {
             for (var i = 0; i < _pieces.Count; i++)
@@ -63,36 +61,35 @@ namespace LaserSlice.Gameplay
             Vector2 localStart = toLocal * (start - position);
             Vector2 localEnd = toLocal * (end - position);
 
-            if (!PolygonSlicer.SegmentCrosses(piece.Outline, localStart, localEnd))
-            {
-                return false;
-            }
-
-            PolygonSlicer.Split(piece.Outline, piece.CutEdges, localStart, localEnd,
-                _leftPoints, _leftCutEdges, _rightPoints, _rightCutEdges);
-            if (!IsViable(_leftPoints) || !IsViable(_rightPoints))
+            var count = PolygonSlicer.Split(piece.Outline, piece.CutEdges, localStart, localEnd,
+                _settings.MinimumFragmentArea, _settings.MinimumFragmentWidth, _slices);
+            if (count == 0)
             {
                 return false;
             }
 
             // Read the parent's motion before its shape, and with it its centre of mass, changes.
-            var leftVelocity = body.GetPointVelocity(position + (Vector2)(rotation * PolygonSlicer.Centroid(_leftPoints)));
-            var rightVelocity = body.GetPointVelocity(position + (Vector2)(rotation * PolygonSlicer.Centroid(_rightPoints)));
+            _velocities.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                Vector2 centre = rotation * PolygonSlicer.Centroid(_slices[i].Points);
+                _velocities.Add(body.GetPointVelocity(position + centre));
+            }
+
             var spin = body.angularVelocity;
 
-            var fragment = Instantiate(_piecePrefab, position, rotation, transform);
-            fragment.Initialize(piece, _rightPoints, _rightCutEdges);
-            piece.SetOutline(_leftPoints, _leftCutEdges);
-            _pieces.Add(fragment);
+            // The parent becomes the first piece.
+            for (var i = 1; i < count; i++)
+            {
+                var fragment = Instantiate(_piecePrefab, position, rotation, transform);
+                fragment.Initialize(piece, _slices[i].Points, _slices[i].CutEdges);
+                _pieces.Add(fragment);
+                SetMotion(fragment.Body, _velocities[i], spin);
+            }
 
-            SetMotion(body, leftVelocity, spin);
-            SetMotion(fragment.Body, rightVelocity, spin);
+            piece.SetOutline(_slices[0].Points, _slices[0].CutEdges);
+            SetMotion(body, _velocities[0], spin);
             return true;
-        }
-
-        private bool IsViable(List<Vector2> points)
-        {
-            return PolygonSlicer.IsViable(points, _settings.MinimumFragmentArea, _settings.MinimumFragmentWidth);
         }
 
         private static void SetMotion(Rigidbody2D body, Vector2 velocity, float spin)

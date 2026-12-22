@@ -21,19 +21,6 @@ MonoBehaviour:
   - {x: -0.44, y: 0.5}
   - {x: -0.5, y: 0.44}
   - {x: -0.5, y: -0.44}
-  _material: {fileID: 2100000, guid: f42cc5b7b9d2a4e119d2ed5490fe6eb7, type: 2}
-  _artworkArea:
-    serializedVersion: 2
-    x: -0.53
-    y: -0.53
-    width: 1.06
-    height: 1.06
-  _artworkUv:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 0.9375
-  _cutColorUv: {x: 0.16666667, y: 0.96875}
-  _cutLineUv: {x: 0.5, y: 0.96875}
-  _sideColorUv: {x: 0.8333333, y: 0.96875}
+  _model: {fileID: 4300000, guid: 39797d4a7e9db4130858011795bc1cc5, type: 2}
+  _modelMaterial: {fileID: 2100000, guid: dec271b4423ae814f9b703b7e96eff7a, type: 2}
+  _cutEdgeMaterial: {fileID: 2100000, guid: 946114cce4c244626b1bf4e6245cefab, type: 2}
