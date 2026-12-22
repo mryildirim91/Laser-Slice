@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -185,6 +186,14 @@ namespace LaserSlice.Gameplay
             }
 
             _laserBeam.Flash(_cutStart, _cutEnd);
+#if UNITY_EDITOR
+            // To copy into the level's Verified Cuts once the route wins.
+            if (_levels.Count > 0)
+            {
+                Debug.Log(FormattableString.Invariant(
+                    $"Cut: start ({_cutStart.x:F3}, {_cutStart.y:F3}) end ({_cutEnd.x:F3}, {_cutEnd.y:F3})"), this);
+            }
+#endif
             MovesLeft--;
             if (MovesLeft == 0)
             {

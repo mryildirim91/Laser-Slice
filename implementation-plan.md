@@ -567,7 +567,16 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** pieces jittering without sleeping. Raise the sleep tolerance before loosening the settle rule.
 - **Effort:** Claude 15–20 min, you 2–3 h.
 
-### Phase 7 — Level authoring workflow
+### Phase 7 — Level authoring workflow (built and checked in the Editor; hand timing open)
+
+**Status (2026-12-22)**
+- Built: Scene view gizmos on `Level` (board outline, guide line, verified cuts, each toy's share, problems in red), `Level.FindProblems`, and tests that check and replay every prefab in `Assets/Prefabs/Levels`. 52 Edit Mode tests pass and 1 is skipped (the template has no verified cuts).
+- Level 1 has its guide line and one verified cut. `Level_00_Template.prefab` is a copy of it with neither.
+- A throwaway layout (duck on pegs at ±1.2 over a ramp) was built from the template, validated, played and deleted.
+- In the Editor, each accepted cut of a level is logged with its coordinates, to copy into `Verified Cuts`.
+- A replay lets the pile come to rest between cuts, so a route that cuts moving pieces cannot be recorded.
+- Open: building a layout by hand in under 10 minutes, and playing Level 1 by touch.
+- The guide line shows only in the Scene view. No phase draws it in the game yet, and Level 1 needs that.
 
 - **Objective:** a new layout takes minutes and needs no code.
 - **Prerequisites:** Phase 6.

@@ -49,6 +49,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaserSlice.Gameplay.Level
   _moves: 3
   _target: 1
+  _guideLine:
+    _start: {x: 0, y: 12.5}
+    _end: {x: 0, y: 7.5}
+  _verifiedCuts:
+  - _start: {x: 0, y: 12.5}
+    _end: {x: 0, y: 7.5}
 --- !u!1001 &948327287641878253
 PrefabInstance:
   m_ObjectHideFlags: 0

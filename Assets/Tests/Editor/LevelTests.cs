@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using LaserSlice.Gameplay;
 using NUnit.Framework;
@@ -20,6 +21,7 @@ namespace LaserSlice.Tests.Editor
         // Pegs inside each half's centre of mass let a centre cut clear, and pegs outside it jam it.
         private const float CLEARING_PEG_X = 0.5f;
         private const float JAMMING_PEG_X = 1.2f;
+        private const string LEVEL_FOLDER = "Assets/Prefabs/Levels";
 
         private readonly List<Object> _assets = new();
         private Scene _scene;
@@ -224,6 +226,131 @@ namespace LaserSlice.Tests.Editor
             Assert.AreEqual(1f, _controller.Progress, 0.001f);
         }
 
+        [Test]
+        public void ABlockRestingOnItsPegs_HasNoProblems()
+        {
+            Assert.IsEmpty(BuildLevel(CLEARING_PEG_X, 3).FindProblems());
+        }
+
+        [Test]
+        public void AToySunkIntoAPeg_IsReported()
+        {
+            var level = BuildLevel(CLEARING_PEG_X, 3);
+            // The toy alone, or the pegs would move down with it.
+            level.GetComponentInChildren<CuttableBody>().transform.position += Vector3.down * 0.2f;
+            Physics.SyncTransforms();
+
+            Assert.That(level.FindProblems(), Has.Some.Contains("overlaps"));
+        }
+
+        [Test]
+        public void TwoToysInOnePlace_AreReported()
+        {
+            var level = BuildLevel(CLEARING_PEG_X, 3);
+            AddBlock(level.transform);
+            Physics.SyncTransforms();
+
+            Assert.That(level.FindProblems(), Has.Count.EqualTo(1).And.Some.Contains("overlaps"));
+        }
+
+        [Test]
+        public void ALevelWithoutToys_IsReported()
+        {
+            var level = CreateObject("Level", _templates).AddComponent<Level>();
+
+            Assert.That(level.FindProblems(), Has.Some.Contains("no toys"));
+        }
+
+        [Test]
+        public void AVerifiedRoute_WinsWhenReplayed()
+        {
+            var level = BuildLevel(CLEARING_PEG_X, 3);
+            SetRoute(level, new Vector2(0f, BLOCK_Y + 5f), new Vector2(0f, BLOCK_Y - 5f));
+            Play(level);
+
+            Replay(level);
+        }
+
+        [TestCaseSource(nameof(LevelPrefabNames))]
+        public void LevelPrefab_HasNoProblems(string prefabName)
+        {
+            var level = Object.Instantiate(LoadLevelPrefab(prefabName));
+            SceneManager.MoveGameObjectToScene(level.gameObject, _templates);
+            Physics.SyncTransforms();
+
+            Assert.IsEmpty(level.FindProblems());
+        }
+
+        [TestCaseSource(nameof(LevelPrefabNames))]
+        public void LevelPrefab_IsWonByItsVerifiedCuts(string prefabName)
+        {
+            var level = LoadLevelPrefab(prefabName);
+            if (level.VerifiedCuts.Count == 0)
+            {
+                Assert.Ignore("No verified cuts are recorded.");
+            }
+
+            // The settings and walls of the real game, so that the pile behaves as it does in play.
+            var settings = AssetDatabase.LoadAssetAtPath<SliceSettings>("Assets/Settings/SliceSettings.asset");
+            Set(_field, "_settings", settings);
+            Set(_controller, "_settings", settings);
+            var board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Board.prefab"));
+            SceneManager.MoveGameObjectToScene(board, _scene);
+            Play(level);
+
+            Replay(level);
+        }
+
+        private static IEnumerable<string> LevelPrefabNames()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { LEVEL_FOLDER }))
+            {
+                yield return Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(guid));
+            }
+        }
+
+        private static Level LoadLevelPrefab(string prefabName)
+        {
+            var level = AssetDatabase.LoadAssetAtPath<Level>($"{LEVEL_FOLDER}/{prefabName}.prefab");
+            Assert.IsNotNull(level, $"{prefabName} has no Level component on its root.");
+            return level;
+        }
+
+        // Makes each cut of the route once the pile has come to rest, and expects the level to be won.
+        private void Replay(Level level)
+        {
+            Run(1f);
+            for (var i = 0; i < level.VerifiedCuts.Count && _controller.State == GameState.Playing; i++)
+            {
+                var moves = _controller.MovesLeft;
+                Cut(level.VerifiedCuts[i].Start, level.VerifiedCuts[i].End);
+                Run(STEP);
+                Assert.Less(_controller.MovesLeft, moves, $"Cut {i + 1} of the route split nothing.");
+                RunUntilAtRest();
+            }
+
+            Assert.AreEqual(GameState.Won, _controller.State, $"Collected {_controller.Progress:P1}.");
+        }
+
+        private void RunUntilAtRest()
+        {
+            var restSeconds = 0f;
+            for (var seconds = 0f; seconds < _settings.SettleTimeoutSeconds && restSeconds < _settings.RestSeconds;
+                 seconds += STEP)
+            {
+                var progress = _controller.Progress;
+                Run(STEP);
+                if (_controller.State == GameState.Won || _controller.State == GameState.Lost)
+                {
+                    return;
+                }
+
+                restSeconds = _field.IsSettled() && Mathf.Approximately(progress, _controller.Progress)
+                    ? restSeconds + STEP
+                    : 0f;
+            }
+        }
+
         private void Run(float seconds)
         {
             for (var i = 0; i < Mathf.RoundToInt(seconds / STEP); i++)
@@ -237,15 +364,22 @@ namespace LaserSlice.Tests.Editor
 
         private void CutBlockDownTheMiddle() => Cut(new Vector2(0f, BLOCK_Y + 5f), new Vector2(0f, BLOCK_Y - 5f));
 
+        private void Load(float pegX, int moves) => Play(BuildLevel(pegX, moves));
+
         // Level 1's layout: the large block on two pegs.
-        private void Load(float pegX, int moves)
+        private Level BuildLevel(float pegX, int moves)
         {
             var level = CreateObject("Level", _templates).AddComponent<Level>();
             Set(level, "_moves", moves);
             AddPeg(level.transform, -pegX);
             AddPeg(level.transform, pegX);
             AddBlock(level.transform);
+            Physics.SyncTransforms();
+            return level;
+        }
 
+        private void Play(Level level)
+        {
             var serialized = new SerializedObject(_controller);
             var levels = serialized.FindProperty("_levels");
             levels.arraySize = 1;
@@ -296,6 +430,16 @@ namespace LaserSlice.Tests.Editor
             typeof(LaserBeam).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(beam, null);
             return beam;
+        }
+
+        private static void SetRoute(Level level, Vector2 start, Vector2 end)
+        {
+            var serialized = new SerializedObject(level);
+            var cuts = serialized.FindProperty("_verifiedCuts");
+            cuts.arraySize = 1;
+            cuts.GetArrayElementAtIndex(0).FindPropertyRelative("_start").vector2Value = start;
+            cuts.GetArrayElementAtIndex(0).FindPropertyRelative("_end").vector2Value = end;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private T Own<T>(T asset) where T : Object
