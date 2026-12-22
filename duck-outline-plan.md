@@ -1,6 +1,6 @@
 # Plan: a real-shaped outline for the duck
 
-> **Done, and partly out of date.** After this plan, pieces went back to showing the trimmed 3D model and the flat picture was removed. `implementation-plan.md` describes the current method.
+> **Superseded.** The game now cuts the toys' own 3D models with 3D physics; see `implementation-plan.md`. Kept as a record of the 2D dented-outline work.
 
 ## Goal
 

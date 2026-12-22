@@ -13,7 +13,7 @@ Look for, in this order:
 1. **Bugs**: wrong results, null or destroyed objects, missed event unsubscription, async work outliving its object.
 2. **Spec mismatches**, especially:
    - a stroke costs one move however many bodies it splits, and none if nothing splits
-   - a body splits only when the finite segment crosses its boundary twice
+   - a body splits only where the finite segment passes right through its drawn model, with both ends outside; a dented toy can split into three or more pieces
    - fragments keep the parent's motion, and their contributions sum exactly to the parent's
    - each piece scores once, even when a cut and a collection happen in the same step
    - the last move can still win while pieces are falling
