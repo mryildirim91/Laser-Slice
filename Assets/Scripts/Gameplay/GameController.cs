@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using TMPro;
+using LaserSlice.UI;
 using UnityEngine;
 
 namespace LaserSlice.Gameplay
@@ -26,8 +26,9 @@ namespace LaserSlice.Gameplay
         [SerializeField] private SliceSettings _settings;
         [Tooltip("Played in order. Left empty, the toys placed in the scene can be cut without limit.")]
         [SerializeField] private List<Level> _levels = new();
-        [Tooltip("Temporary, until the HUD is built. Optional.")]
-        [SerializeField] private TMP_Text _statusText;
+        [Tooltip("The HUD and panels may be left empty, as in tests and the stress scene.")]
+        [SerializeField] private HudView _hud;
+        [SerializeField] private PanelsView _panels;
 
         private int _levelIndex;
         private float _target;
@@ -39,9 +40,13 @@ namespace LaserSlice.Gameplay
 
         public GameState State { get; private set; }
         public bool IsPaused { get; private set; }
+        public int LevelNumber => _levelIndex + 1;
         public int MovesLeft { get; private set; }
+        public float Target => _target;
         // Collected share of the level's starting area.
         public float Progress { get; private set; }
+        // Rounded down until the target is reached, so the number never claims a win early.
+        public int ProgressPercent => Mathf.FloorToInt(Progress * 100f + (State == GameState.Won ? 0.5f : 0f));
         public bool AcceptsCuts => !IsPaused && State == GameState.Playing;
 
         private void Awake()
@@ -109,14 +114,14 @@ namespace LaserSlice.Gameplay
             IsPaused = true;
             Time.timeScale = 0f;
             DropGesture();
-            ShowStatus();
+            RefreshViews();
         }
 
         public void Resume()
         {
             IsPaused = false;
             Time.timeScale = 1f;
-            ShowStatus();
+            RefreshViews();
         }
 
         // Cuts are applied between physics steps, never in the middle of a frame.
@@ -132,7 +137,7 @@ namespace LaserSlice.Gameplay
             if (collected > 0f)
             {
                 Progress += collected;
-                ShowStatus();
+                RefreshViews();
             }
 
             if (State == GameState.Ready)
@@ -203,7 +208,7 @@ namespace LaserSlice.Gameplay
             }
             else
             {
-                ShowStatus();
+                RefreshViews();
             }
         }
 
@@ -238,7 +243,7 @@ namespace LaserSlice.Gameplay
                 DropGesture();
             }
 
-            ShowStatus();
+            RefreshViews();
         }
 
         private void DropGesture()
@@ -247,19 +252,23 @@ namespace LaserSlice.Gameplay
             _cutInput.Cancel();
         }
 
-        // Temporary, until the HUD replaces it.
-        private void ShowStatus()
+        private void RefreshViews()
         {
-            if (_statusText == null || _levels.Count == 0)
+            // Free cutting has no level to report on.
+            if (_levels.Count == 0)
             {
                 return;
             }
 
-            // Rounded down until the target is reached, so the number never claims a win early.
-            var percent = Mathf.FloorToInt(Progress * 100f + (State == GameState.Won ? 0.5f : 0f));
-            var state = IsPaused ? "Paused" : State.ToString();
-            _statusText.text = $"Level {_levelIndex + 1}   Cuts {MovesLeft}\n" +
-                $"{percent}% of {Mathf.RoundToInt(_target * 100f)}%   {state}";
+            if (_hud != null)
+            {
+                _hud.Refresh();
+            }
+
+            if (_panels != null)
+            {
+                _panels.Refresh();
+            }
         }
     }
 }

@@ -1,0 +1,56 @@
+using LaserSlice.Gameplay;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LaserSlice.UI
+{
+    // The pause, success and fail panels. Each covers the screen, so nothing behind it can be touched.
+    public class PanelsView : MonoBehaviour
+    {
+        [SerializeField] private GameController _gameController;
+
+        [Header("Pause")]
+        [SerializeField] private GameObject _pausePanel;
+        [SerializeField] private Button _resumeButton;
+        [SerializeField] private Button _pauseRetryButton;
+
+        [Header("Success")]
+        [SerializeField] private GameObject _wonPanel;
+        [SerializeField] private Button _nextButton;
+
+        [Header("Fail")]
+        [SerializeField] private GameObject _lostPanel;
+        [SerializeField] private TMP_Text _lostPercentText;
+        [SerializeField] private Button _lostRetryButton;
+
+        private void Awake()
+        {
+            if (_gameController == null || _pausePanel == null || _resumeButton == null || _pauseRetryButton == null
+                || _wonPanel == null || _nextButton == null || _lostPanel == null || _lostPercentText == null
+                || _lostRetryButton == null)
+            {
+                Debug.LogError($"{name}: Game Controller and every panel, button and text must be assigned.", this);
+                enabled = false;
+                return;
+            }
+
+            _resumeButton.onClick.AddListener(_gameController.Resume);
+            _pauseRetryButton.onClick.AddListener(_gameController.Retry);
+            _nextButton.onClick.AddListener(_gameController.Next);
+            _lostRetryButton.onClick.AddListener(_gameController.Retry);
+        }
+
+        public void Refresh()
+        {
+            var state = _gameController.State;
+            _pausePanel.SetActive(_gameController.IsPaused);
+            _wonPanel.SetActive(state == GameState.Won);
+            _lostPanel.SetActive(state == GameState.Lost);
+            if (state == GameState.Lost)
+            {
+                _lostPercentText.SetText("{0}% collected", _gameController.ProgressPercent);
+            }
+        }
+    }
+}

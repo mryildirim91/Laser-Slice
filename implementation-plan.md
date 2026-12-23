@@ -629,6 +629,12 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 
 ### Phase 9 — HUD and panels
 
+**Status (2026-12-23)**
+- Built: `HudView`, `PanelsView` and `SafeArea`, in `Game.unity` in place of the temporary text and buttons. Layer Lab variants are in `Assets/Prefabs/UI`. The canvas is 1080 × 1920 with Expand.
+- In Play Mode, with clicks sent through the UI raycasts: all six levels were won by their routes and Next pressed, ending back on Level 1. Pause during a drag cut nothing; Resume, Retry and the fail panel worked. 62 Edit Mode tests pass and 1 is skipped.
+- On Device Simulator phones with cutouts, the HUD stayed inside the safe area and clear of the board and collector.
+- Open: playing by touch and on a phone.
+
 - **Objective:** finished interface within the spec's scope.
 - **Prerequisites:** Phase 6. Can run alongside Phase 8.
 - **Tasks:** `HudView`: moves, level number, pause, progress bar with a target marker below 100%, "Collecting…" status. `PanelsView`: pause (Resume, Retry), success (Next), fail (percentage, Retry). After Level 6, Next returns to Level 1. Update text only when a value changes.
