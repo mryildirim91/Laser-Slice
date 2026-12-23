@@ -87,6 +87,8 @@ namespace LaserSlice.Gameplay
             // A new collider can overlap a neighbour, which would otherwise fire it away.
             Body.maxDepenetrationVelocity = settings.MaximumPushOutSpeed;
             Body.sleepThreshold = settings.SleepThreshold;
+            // A fragment used again had its collisions turned off when it was collected.
+            Body.detectCollisions = true;
         }
 
         private void SetColliderAndMass(Mesh mesh)

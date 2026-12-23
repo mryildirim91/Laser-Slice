@@ -70,7 +70,8 @@ namespace LaserSlice.Gameplay
         public void Celebrate()
         {
             Glow(1f);
-            var slotWidth = _glowScale.x;
+            // The board sets the glow's width to suit the screen.
+            var slotWidth = _collectorGlow.localScale.x;
             var left = _collectorGlow.position.x - slotWidth * 0.5f;
             for (var i = 0; i < _successBursts; i++)
             {
@@ -106,7 +107,7 @@ namespace LaserSlice.Gameplay
             _glow.Stop();
             _collectorGlow.gameObject.SetActive(true);
             var from = _glowScale.y * Mathf.Lerp(0.4f, 1f, strength);
-            _collectorGlow.localScale = new Vector3(_glowScale.x, from, _glowScale.z);
+            _collectorGlow.localScale = new Vector3(_collectorGlow.localScale.x, from, _glowScale.z);
             _glow = Tween.ScaleY(_collectorGlow, from, 0f, _glowSeconds)
                 .OnComplete(_collectorGlow, glow => glow.gameObject.SetActive(false));
         }

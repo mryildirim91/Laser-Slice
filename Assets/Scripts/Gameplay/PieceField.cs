@@ -9,6 +9,8 @@ namespace LaserSlice.Gameplay
     {
         // The bottom of the board, in board space.
         private const float COLLECTION_LINE_Y = 0f;
+        // Collected pieces stay in view until here, below the bottom of any phone screen.
+        private const float SINK_LINE_Y = -8f;
         private static readonly ProfilerMarker CUT_MARKER = new("LaserSlice.Cut");
 
         [SerializeField] private SliceSettings _settings;
@@ -19,6 +21,8 @@ namespace LaserSlice.Gameplay
         // Pooled fragments: those in play, and those waiting for a cut.
         private readonly List<CuttableBody> _fragments = new();
         private readonly Stack<CuttableBody> _spares = new();
+        // Collected, so out of play, but still falling.
+        private readonly List<CuttableBody> _sinking = new();
         private Level _level;
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
@@ -39,6 +43,25 @@ namespace LaserSlice.Gameplay
 
             InitializePieces();
             FillPool();
+        }
+
+        private void FixedUpdate()
+        {
+            for (var i = _sinking.Count - 1; i >= 0; i--)
+            {
+                var piece = _sinking[i];
+                if (piece.Body.worldCenterOfMass.y >= SINK_LINE_Y)
+                {
+                    continue;
+                }
+
+                _sinking.RemoveAt(i);
+                piece.gameObject.SetActive(false);
+                if (_fragments.Remove(piece))
+                {
+                    _spares.Push(piece);
+                }
+            }
         }
 
         public void InitializePieces()
@@ -99,6 +122,7 @@ namespace LaserSlice.Gameplay
 
             _fragments.Clear();
             _pieces.Clear();
+            _sinking.Clear();
             if (_level == null)
             {
                 return;
@@ -118,7 +142,7 @@ namespace LaserSlice.Gameplay
             _level = null;
         }
 
-        // Retires every piece that is below the collection line, and returns their share of the level.
+        // Takes every piece that is below the collection line out of play, and returns their share of the level.
         public float Collect()
         {
             LandingPoints.Clear();
@@ -136,11 +160,9 @@ namespace LaserSlice.Gameplay
                 hasRetired = true;
                 LandingPoints.Add(new Vector2(piece.Body.worldCenterOfMass.x, COLLECTION_LINE_Y));
                 _pieces.RemoveAt(i);
-                piece.gameObject.SetActive(false);
-                if (_fragments.Remove(piece))
-                {
-                    _spares.Push(piece);
-                }
+                // It falls on out of sight without getting in the way of the pieces still in play.
+                piece.Body.detectCollisions = false;
+                _sinking.Add(piece);
             }
 
             if (hasRetired)
