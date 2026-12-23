@@ -14,8 +14,6 @@ namespace LaserSlice.Gameplay
         [SerializeField] private Transform _wallRight;
         [SerializeField] private Transform _collector;
         [SerializeField] private Transform _backdrop;
-        [Tooltip("Set on the scene's board. Leave empty in a scene without effects.")]
-        [SerializeField] private Transform _collectorGlow;
 
         private Camera _camera;
         private float _fittedHalfWidth;
@@ -52,10 +50,6 @@ namespace LaserSlice.Gameplay
 
             SetWidth(_collector, halfWidth * 2f);
             SetWidth(_backdrop, (halfWidth + BACKDROP_OVERHANG) * 2f);
-            if (_collectorGlow != null)
-            {
-                SetWidth(_collectorGlow, halfWidth * 2f);
-            }
         }
 
         private static void SetX(Transform target, float x)

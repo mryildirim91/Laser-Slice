@@ -106,7 +106,6 @@ MonoBehaviour:
   _wallRight: {fileID: 3330063243430583587}
   _collector: {fileID: 7563711878479321508}
   _backdrop: {fileID: 4322699536484966217}
-  _collectorGlow: {fileID: 0}
 --- !u!1 &4537097211232707275
 GameObject:
   m_ObjectHideFlags: 0

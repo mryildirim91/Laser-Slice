@@ -1,50 +1,31 @@
 using System.Collections.Generic;
-using PrimeTween;
 using UnityEngine;
 
 namespace LaserSlice.Gameplay
 {
-    // Sparks where the laser cuts, and the collector's answer to what lands in it. The game reads without them.
+    // Sparks where the laser cuts, and a burst where a piece reaches the collector. The game reads without them.
     public class BoardEffects : MonoBehaviour
     {
-        // In front of the toys, which keep their full depth.
+        // In front of the toys, which keep their full depth, and of the fire.
         private const float PARTICLE_Z = -3f;
 
         [Tooltip("Emitted from code: emission off, world simulation space.")]
         [SerializeField] private ParticleSystem _cutSparks;
-        [Tooltip("Emitted from code: emission off, world simulation space.")]
-        [SerializeField] private ParticleSystem _collectBurst;
-        [Tooltip("A bright bar over the collection slot, scaled as the slot should look at its strongest.")]
-        [SerializeField] private Transform _collectorGlow;
+        [Tooltip("A one-shot effect prefab, played where each piece reaches the collector.")]
+        [SerializeField] private ParticleSystem _landingEffect;
         [SerializeField, Min(1)] private int _sparksPerCut = 14;
-        [SerializeField, Min(1)] private int _particlesPerPiece = 10;
-        [Tooltip("A piece landing this soon after the last one makes a stronger response.")]
-        [SerializeField, Min(0f)] private float _landingWindowSeconds = 0.35f;
-        [Tooltip("This many landings in a row give the strongest response.")]
-        [SerializeField, Min(1)] private int _strongestLandingCount = 4;
-        [SerializeField, Min(0.01f)] private float _glowSeconds = 0.35f;
-        [Tooltip("Bursts spread along the slot when a level is won.")]
-        [SerializeField, Min(1)] private int _successBursts = 5;
 
-        private Vector3 _glowScale;
-        private Tween _glow;
-        private int _landingCount;
-        private float _lastLandingTime = float.NegativeInfinity;
+        // Copies of the landing effect, each used again once it has finished.
+        private readonly List<ParticleSystem> _landings = new();
 
         private void Awake()
         {
-            if (_cutSparks == null || _collectBurst == null || _collectorGlow == null)
+            if (_cutSparks == null || _landingEffect == null)
             {
-                Debug.LogError($"{name}: Cut Sparks, Collect Burst and Collector Glow must be assigned.", this);
+                Debug.LogError($"{name}: Cut Sparks and Landing Effect must be assigned.", this);
                 enabled = false;
-                return;
             }
-
-            _glowScale = _collectorGlow.localScale;
-            _collectorGlow.gameObject.SetActive(false);
         }
-
-        private void OnDestroy() => _glow.Stop();
 
         public void Sparks(List<Vector2> points)
         {
@@ -59,35 +40,41 @@ namespace LaserSlice.Gameplay
         {
             foreach (var point in points)
             {
-                _landingCount = Time.time - _lastLandingTime <= _landingWindowSeconds ? _landingCount + 1 : 1;
-                _lastLandingTime = Time.time;
-                var strength = Mathf.Min(_landingCount, _strongestLandingCount);
-                Emit(_collectBurst, point, _particlesPerPiece * strength);
-                Glow((float)strength / _strongestLandingCount);
-            }
-        }
+                var position = new Vector3(point.x, point.y, PARTICLE_Z);
+                var landing = FindFinishedLanding();
+                if (landing == null)
+                {
+                    // Plays on its own when it is made.
+                    _landings.Add(Instantiate(_landingEffect, position, Quaternion.identity, transform));
+                    continue;
+                }
 
-        public void Celebrate()
-        {
-            Glow(1f);
-            // The board sets the glow's width to suit the screen.
-            var slotWidth = _collectorGlow.localScale.x;
-            var left = _collectorGlow.position.x - slotWidth * 0.5f;
-            for (var i = 0; i < _successBursts; i++)
-            {
-                var x = left + slotWidth * (i + 0.5f) / _successBursts;
-                Emit(_collectBurst, new Vector2(x, 0f), _particlesPerPiece * 2);
+                landing.transform.position = position;
+                landing.Play(true);
             }
         }
 
         // For a new level: nothing of the last one is left on the board.
         public void Clear()
         {
-            _glow.Stop();
-            _collectorGlow.gameObject.SetActive(false);
             _cutSparks.Clear();
-            _collectBurst.Clear();
-            _lastLandingTime = float.NegativeInfinity;
+            foreach (var landing in _landings)
+            {
+                landing.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
+
+        private ParticleSystem FindFinishedLanding()
+        {
+            foreach (var landing in _landings)
+            {
+                if (!landing.IsAlive(true))
+                {
+                    return landing;
+                }
+            }
+
+            return null;
         }
 
         private static void Emit(ParticleSystem system, Vector2 point, int count)
@@ -99,17 +86,6 @@ namespace LaserSlice.Gameplay
                 applyShapeToPosition = true
             };
             system.Emit(parameters, count);
-        }
-
-        // The whole slot lights up, then closes to a line. A weaker landing lights less of its height.
-        private void Glow(float strength)
-        {
-            _glow.Stop();
-            _collectorGlow.gameObject.SetActive(true);
-            var from = _glowScale.y * Mathf.Lerp(0.4f, 1f, strength);
-            _collectorGlow.localScale = new Vector3(_collectorGlow.localScale.x, from, _glowScale.z);
-            _glow = Tween.ScaleY(_collectorGlow, from, 0f, _glowSeconds)
-                .OnComplete(_collectorGlow, glow => glow.gameObject.SetActive(false));
         }
     }
 }

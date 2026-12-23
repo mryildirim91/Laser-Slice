@@ -7,13 +7,15 @@ namespace LaserSlice.Gameplay
     // Owns the level and its live pieces: splits them and retires the collected ones.
     public class PieceField : MonoBehaviour
     {
-        // The bottom of the board, in board space.
-        private const float COLLECTION_LINE_Y = 0f;
+        // The bottom of the board, in board space. The collection line when there is no collector.
+        private const float BOARD_BOTTOM_Y = 0f;
         // Collected pieces stay in view until here, below the bottom of any phone screen.
         private const float SINK_LINE_Y = -8f;
         private static readonly ProfilerMarker CUT_MARKER = new("LaserSlice.Cut");
 
         [SerializeField] private SliceSettings _settings;
+        [Tooltip("Pieces are collected at its top edge. Left empty, as in tests, at the bottom of the board.")]
+        [SerializeField] private Transform _collector;
         [Tooltip("Toys placed straight in the scene. Levels bring their own.")]
         [SerializeField] private List<CuttableBody> _pieces = new();
 
@@ -26,7 +28,12 @@ namespace LaserSlice.Gameplay
         private Level _level;
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
-        // Where the last cut split each piece, and where the last collected pieces crossed the line. For effects.
+
+        // The collector is a unit cube, so its height is its scale.
+        private float CollectionLineY =>
+            _collector == null ? BOARD_BOTTOM_Y : _collector.position.y + _collector.lossyScale.y * 0.5f;
+
+        // Where the last cut split each piece, and where the last collected pieces were when taken. For effects.
         public List<Vector2> CutPoints { get; } = new();
         public List<Vector2> LandingPoints { get; } = new();
 
@@ -146,19 +153,20 @@ namespace LaserSlice.Gameplay
         public float Collect()
         {
             LandingPoints.Clear();
+            var line = CollectionLineY;
             var collected = 0f;
             var hasRetired = false;
             for (var i = _pieces.Count - 1; i >= 0; i--)
             {
                 var piece = _pieces[i];
-                if (piece.Body.worldCenterOfMass.y >= COLLECTION_LINE_Y)
+                if (piece.Body.worldCenterOfMass.y >= line)
                 {
                     continue;
                 }
 
                 collected += piece.Contribution;
                 hasRetired = true;
-                LandingPoints.Add(new Vector2(piece.Body.worldCenterOfMass.x, COLLECTION_LINE_Y));
+                LandingPoints.Add(piece.Body.worldCenterOfMass);
                 _pieces.RemoveAt(i);
                 // It falls on out of sight without getting in the way of the pieces still in play.
                 piece.Body.detectCollisions = false;

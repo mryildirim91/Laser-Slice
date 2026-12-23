@@ -157,10 +157,6 @@ namespace LaserSlice.Gameplay
                 if (HasReachedTarget())
                 {
                     SetState(GameState.Won);
-                    if (_effects != null)
-                    {
-                        _effects.Celebrate();
-                    }
                 }
                 else if (State == GameState.Playing)
                 {
