@@ -6895,26 +6895,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Board
       objectReference: {fileID: 0}
-    - target: {fileID: 3364326990607505009, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3497955543423377714, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3608276764540378851, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4124952018432692660, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5240666898112262286, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 6446046796003589350, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -6953,10 +6933,6 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6446046796003589350, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7105065282816532887, guid: d5b43a37c7bcc411290cc734d859b71f, type: 3}
-      propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
