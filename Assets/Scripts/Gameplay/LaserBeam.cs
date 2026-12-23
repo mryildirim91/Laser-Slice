@@ -1,16 +1,22 @@
+using System.Collections.Generic;
 using PrimeTween;
 using UnityEngine;
 
 namespace LaserSlice.Gameplay
 {
     // The laser the player sees: a preview while aiming, a flash for a cut, and a short grey fade for a stroke
-    // that cut nothing.
+    // that cut nothing. It also draws a level's guide, a dashed line to trace.
     public class LaserBeam : MonoBehaviour
     {
         // In front of the toys, which keep their full depth.
         private const float BEAM_Z = -4f;
         // Keeps the outline, core and endpoint from z-fighting.
         private const float LAYER_GAP = 0.01f;
+        // Behind the beam, so that the player's own line is drawn over the guide, and still in front of the toys.
+        private const float GUIDE_Z = BEAM_Z + 0.5f;
+        private const float GUIDE_WIDTH_SCALE = 0.7f;
+        private const float GUIDE_DASH_LENGTH = 0.25f;
+        private const float GUIDE_GAP_LENGTH = 0.3f;
 
         [SerializeField] private LineRenderer _outline;
         [SerializeField] private LineRenderer _core;
@@ -28,6 +34,8 @@ namespace LaserSlice.Gameplay
         private float _coreWidth;
         private Vector3 _endpointScale;
         private Tween _fade;
+        // Copies of the outline and core, in pairs, made when first needed.
+        private readonly List<LineRenderer> _guideLines = new();
 
         private void Awake()
         {
@@ -74,6 +82,54 @@ namespace LaserSlice.Gameplay
             _outline.enabled = false;
             _core.enabled = false;
             _endpoint.gameObject.SetActive(false);
+        }
+
+        // Equal ends mean the level has no guide.
+        public void ShowGuide(Stroke stroke)
+        {
+            HideGuide();
+            var length = Vector2.Distance(stroke.Start, stroke.End);
+            if (length <= 0f)
+            {
+                return;
+            }
+
+            var direction = (stroke.End - stroke.Start) / length;
+            const float period = GUIDE_DASH_LENGTH + GUIDE_GAP_LENGTH;
+            var count = Mathf.Max(1, Mathf.FloorToInt((length + GUIDE_GAP_LENGTH) / period));
+            // Centred, so that both ends of the stroke look alike.
+            var first = stroke.Start + direction * ((length - count * period + GUIDE_GAP_LENGTH) * 0.5f);
+            for (var i = 0; i < count; i++)
+            {
+                var start = first + direction * (i * period);
+                var end = start + direction * GUIDE_DASH_LENGTH;
+                DrawGuideLine(i * 2, _outline, _outline.sharedMaterial, _outlineWidth, start, end, GUIDE_Z);
+                DrawGuideLine(i * 2 + 1, _core, _coreMaterial, _coreWidth, start, end, GUIDE_Z - LAYER_GAP);
+            }
+        }
+
+        public void HideGuide()
+        {
+            foreach (var line in _guideLines)
+            {
+                line.enabled = false;
+            }
+        }
+
+        private void DrawGuideLine(int index, LineRenderer template, Material material, float width, Vector2 start,
+            Vector2 end, float z)
+        {
+            if (index == _guideLines.Count)
+            {
+                _guideLines.Add(Instantiate(template, transform));
+            }
+
+            var line = _guideLines[index];
+            // Set every time: the copied beam may have been mid-flash or grey.
+            line.sharedMaterial = material;
+            line.widthMultiplier = width * GUIDE_WIDTH_SCALE;
+            SetLine(line, start, end, z);
+            line.enabled = true;
         }
 
         private static void SetUp(LineRenderer line)

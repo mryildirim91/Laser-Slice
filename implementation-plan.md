@@ -589,7 +589,22 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 - **Risks:** replay may differ between machines. Treat it as a check on your machine, not proof for all devices.
 - **Effort:** Claude ~10 min, you 1–2 h.
 
-### Phase 8 — Six levels
+### Phase 8 — Six levels (built and checked in the Editor; hand and phone play open)
+
+**Status (2026-12-23)**
+- Built: `Level_01` to `Level_06`, each with a verified route, assigned in order to `GameController` in `Game.unity`. Moves and targets are the spec's. All level tests pass.
+- In Play Mode, with cuts requested from code: every recorded route won three times in a row, every level was also won by a second route, centred cuts on Level 2 jammed, and no toy moved more than 0.05 before the first cut.
+- Changes to the starting layouts below:
+  - Level 3: the shelf is 2.0 long, under the wagon's middle. One cut near the middle wins.
+  - Level 4: the duck is tilted about 13° on two uneven pegs, or the blocks slide off its bridged back (Finding C). The ramps are 2.4 long.
+  - Level 5: the toys start already jammed on the ramp, against the right wall.
+  - Level 6: the wagon carries two blocks on a short shelf.
+- Cuts made by hand will land differently. Replaying each route with every stroke nudged (up to 0.15 units and 2.5°), 24 times, won: Levels 1–3 24, Level 4 19, Level 5 20, Level 6 18.
+- Level 4 can be won with one lucky stroke (5 of 88 tried).
+- `Level.FindProblems` now measures the board limit with the collider: a turned toy's renderer bounds are larger than the toy.
+- Edit Mode and Play Mode can differ: Level 2's first cut alone wins in Play Mode, and needs its second in the replay test.
+- Added after the phase: the game draws a level's guide line, dashed, until the first cut (`LaserBeam.ShowGuide`). Only Level 1 has one.
+- Open: playing each level by touch, on a phone.
 
 - **Objective:** all six levels solvable, each teaching its lesson.
 - **Prerequisites:** Phase 7.
@@ -779,7 +794,7 @@ The hands-on work sets the schedule, mainly toy art and level tuning. The spec's
 **Game**
 - [ ] States, scoring, settle, pause and retry pass tests
 - [ ] Authoring gizmos and level validation in place
-- [ ] Six levels built, each with a verified route
+- [x] Six levels built, each with a verified route
 - [ ] HUD and panels finished with Layer Lab variants
 
 **Finish**

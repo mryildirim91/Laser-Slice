@@ -167,6 +167,7 @@ namespace LaserSlice.Gameplay
             _target = level.Target;
             Progress = 0f;
             _laserBeam.Hide();
+            _laserBeam.ShowGuide(level.GuideLine);
             Resume();
             SetState(GameState.Ready);
         }
@@ -186,6 +187,7 @@ namespace LaserSlice.Gameplay
             }
 
             _laserBeam.Flash(_cutStart, _cutEnd);
+            _laserBeam.HideGuide();
 #if UNITY_EDITOR
             // To copy into the level's Verified Cuts once the route wins.
             if (_levels.Count > 0)

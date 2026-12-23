@@ -25,13 +25,14 @@ namespace LaserSlice.Gameplay
         [SerializeField, Min(1)] private int _moves = 3;
         [Tooltip("Share of the starting area that has to be collected. 1 is all of it.")]
         [SerializeField, Range(0.01f, 1f)] private float _target = 1f;
-        [Tooltip("Drawn in the Scene view. Equal ends mean no guide.")]
+        [Tooltip("A dashed line shown until the first cut. Equal ends mean no guide.")]
         [SerializeField] private Stroke _guideLine;
         [Tooltip("A route that wins, in order. A test replays it, letting the pile come to rest between cuts.")]
         [SerializeField] private List<Stroke> _verifiedCuts = new();
 
         public int Moves => _moves;
         public float Target => _target;
+        public Stroke GuideLine => _guideLine;
         public IReadOnlyList<Stroke> VerifiedCuts => _verifiedCuts;
 
 #if UNITY_EDITOR
@@ -81,7 +82,8 @@ namespace LaserSlice.Gameplay
                     continue;
                 }
 
-                var bounds = toy.GetComponent<MeshRenderer>().bounds;
+                // The collider's, because a turned toy's renderer bounds are larger than the toy.
+                var bounds = toy.GetComponent<Collider>().bounds;
                 if (Mathf.Max(-bounds.min.x, bounds.max.x) > BOARD_HALF_WIDTH + OVERLAP_TOLERANCE || bounds.min.y < 0f)
                 {
                     problems.Add($"{toy.name}: reaches outside the board.");
