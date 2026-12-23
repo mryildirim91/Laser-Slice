@@ -470,7 +470,7 @@ namespace LaserSlice.Tests.Editor
             }
         }
 
-        // Finding A in implementation-plan.md: pegs inside each half's centre of mass let a centre cut clear.
+        // Pegs inside each half's centre of mass let a centre cut clear.
         [TestCase(-0.3f)]
         [TestCase(0f)]
         [TestCase(0.3f)]
