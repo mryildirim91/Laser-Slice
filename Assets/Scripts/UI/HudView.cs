@@ -1,4 +1,5 @@
 using LaserSlice.Gameplay;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,7 +20,16 @@ namespace LaserSlice.UI
         [Tooltip("Shown while the pile plays out after the last cut.")]
         [SerializeField] private GameObject _collectingStatus;
 
+        [Header("Progress tick")]
+        [SerializeField, Min(0.01f)] private float _barSeconds = 0.25f;
+        [Tooltip("How much the percentage grows as it goes up.")]
+        [SerializeField, Min(0f)] private float _tickScale = 0.3f;
+        [SerializeField, Min(0.01f)] private float _tickSeconds = 0.25f;
+
+        private Tween _bar;
+        private Tween _tick;
         // Impossible values, so that the first ones are always written.
+        private float _shownProgress = -1f;
         private int _shownLevel = -1;
         private int _shownMoves = -1;
         private int _shownPercent = -1;
@@ -58,12 +68,51 @@ namespace LaserSlice.UI
             var percent = _gameController.ProgressPercent;
             if (percent != _shownPercent)
             {
+                var hasRisen = percent > _shownPercent && _shownPercent >= 0;
                 _shownPercent = percent;
                 _percentText.SetText("{0}%", percent);
+                Tick(hasRisen);
             }
 
-            _progressBar.value = _gameController.Progress;
+            ShowProgress(_gameController.Progress);
             _collectingStatus.SetActive(_gameController.State == GameState.Settling);
+        }
+
+        private void OnDestroy()
+        {
+            _bar.Stop();
+            _tick.Stop();
+        }
+
+        // The bar glides up to the new value. A new level empties it at once.
+        private void ShowProgress(float progress)
+        {
+            if (Mathf.Approximately(progress, _shownProgress))
+            {
+                return;
+            }
+
+            var hasRisen = _shownProgress >= 0f && progress > _shownProgress;
+            _shownProgress = progress;
+            _bar.Stop();
+            if (hasRisen)
+            {
+                _bar = Tween.UISliderValue(_progressBar, progress, _barSeconds);
+            }
+            else
+            {
+                _progressBar.value = progress;
+            }
+        }
+
+        // Completed first, so that the text is back to its own size before it grows again.
+        private void Tick(bool hasRisen)
+        {
+            _tick.Complete();
+            if (hasRisen)
+            {
+                _tick = Tween.PunchScale(_percentText.transform, Vector3.one * _tickScale, _tickSeconds, 1f);
+            }
         }
 
         // A full bar already says 100%, so only a lower target is marked.

@@ -648,6 +648,13 @@ Covered by sections 1–2. Before Phase 3, choose the target Android phone.
 
 ### Phase 10 — Feedback and polish
 
+**Status (2026-12-23)**
+- Built in code: `BoardEffects` (cut sparks, collector glow and burst that grow with landings in quick succession, success burst), a gliding progress bar, a percentage tick, and a 0.9 s wait before the success panel. The cut flash and failed-cut dim date from Phase 5.
+- In Play Mode, with temporary particle systems and code-requested cuts on Level 1: sparks and bursts were emitted, the panel waited, leaving during the wait showed no panel, and a new level cleared the particles. 62 Edit Mode tests pass and 1 is skipped.
+- In the Editor: `CutSparks`, `CollectBurst` and `CollectorGlow` are under `Effects` in `Game.unity`, wired to `BoardEffects` on `GameController`. The four tools are under `Scenery` in `Board.prefab`, in the strip between the collector and the progress bar, as the side frame is too narrow. Checked in Game view captures of Level 1.
+- Haptics is not built.
+- Open: how it all looks over the duck and wagon, and on a phone.
+
 - **Objective:** cuts and collections feel good without sound.
 - **Prerequisites:** Phases 8 and 9.
 - **Tasks:** cut flash and spark burst; collector highlight and particles, stronger when many pieces land together; progress tick; success beat before the panel; failed-cut dim. Optional: `Haptics` light tap using native calls (no package).

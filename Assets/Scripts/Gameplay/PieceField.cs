@@ -22,6 +22,9 @@ namespace LaserSlice.Gameplay
         private Level _level;
 
         public IReadOnlyList<CuttableBody> Pieces => _pieces;
+        // Where the last cut split each piece, and where the last collected pieces crossed the line. For effects.
+        public List<Vector2> CutPoints { get; } = new();
+        public List<Vector2> LandingPoints { get; } = new();
 
         // In Awake, so that the pool is ready before the game controller loads a level.
         private void Awake()
@@ -67,6 +70,7 @@ namespace LaserSlice.Gameplay
         public bool Cut(Vector2 start, Vector2 end)
         {
             using var marker = CUT_MARKER.Auto();
+            CutPoints.Clear();
             var hasCut = false;
             // Fragments made by this stroke wait for the next one.
             var count = _pieces.Count;
@@ -117,6 +121,7 @@ namespace LaserSlice.Gameplay
         // Retires every piece that is below the collection line, and returns their share of the level.
         public float Collect()
         {
+            LandingPoints.Clear();
             var collected = 0f;
             var hasRetired = false;
             for (var i = _pieces.Count - 1; i >= 0; i--)
@@ -129,6 +134,7 @@ namespace LaserSlice.Gameplay
 
                 collected += piece.Contribution;
                 hasRetired = true;
+                LandingPoints.Add(new Vector2(piece.Body.worldCenterOfMass.x, COLLECTION_LINE_Y));
                 _pieces.RemoveAt(i);
                 piece.gameObject.SetActive(false);
                 if (_fragments.Remove(piece))
@@ -176,6 +182,10 @@ namespace LaserSlice.Gameplay
             var velocity = body.linearVelocity;
             var spin = body.angularVelocity;
             var centre = body.worldCenterOfMass;
+            // The stroke's nearest point to the piece is where it went through, near enough for sparks.
+            var along = end - start;
+            var share = Mathf.Clamp01(Vector2.Dot((Vector2)centre - start, along) / along.sqrMagnitude);
+            CutPoints.Add(start + along * share);
 
             // The parent becomes the first piece.
             var firstFragment = _pieces.Count;

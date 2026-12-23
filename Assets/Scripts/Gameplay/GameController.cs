@@ -26,9 +26,10 @@ namespace LaserSlice.Gameplay
         [SerializeField] private SliceSettings _settings;
         [Tooltip("Played in order. Left empty, the toys placed in the scene can be cut without limit.")]
         [SerializeField] private List<Level> _levels = new();
-        [Tooltip("The HUD and panels may be left empty, as in tests and the stress scene.")]
+        [Tooltip("The HUD, panels and effects may be left empty, as in tests and the stress scene.")]
         [SerializeField] private HudView _hud;
         [SerializeField] private PanelsView _panels;
+        [SerializeField] private BoardEffects _effects;
 
         private int _levelIndex;
         private float _target;
@@ -138,6 +139,10 @@ namespace LaserSlice.Gameplay
             {
                 Progress += collected;
                 RefreshViews();
+                if (_effects != null)
+                {
+                    _effects.Land(_pieceField.LandingPoints);
+                }
             }
 
             if (State == GameState.Ready)
@@ -152,6 +157,10 @@ namespace LaserSlice.Gameplay
                 if (HasReachedTarget())
                 {
                     SetState(GameState.Won);
+                    if (_effects != null)
+                    {
+                        _effects.Celebrate();
+                    }
                 }
                 else if (State == GameState.Playing)
                 {
@@ -173,6 +182,11 @@ namespace LaserSlice.Gameplay
             Progress = 0f;
             _laserBeam.Hide();
             _laserBeam.ShowGuide(level.GuideLine);
+            if (_effects != null)
+            {
+                _effects.Clear();
+            }
+
             Resume();
             SetState(GameState.Ready);
         }
@@ -193,6 +207,10 @@ namespace LaserSlice.Gameplay
 
             _laserBeam.Flash(_cutStart, _cutEnd);
             _laserBeam.HideGuide();
+            if (_effects != null)
+            {
+                _effects.Sparks(_pieceField.CutPoints);
+            }
 #if UNITY_EDITOR
             // To copy into the level's Verified Cuts once the route wins.
             if (_levels.Count > 0)
