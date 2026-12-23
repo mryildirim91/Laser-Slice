@@ -6,8 +6,10 @@ namespace LaserSlice.Gameplay
     // Sparks where the laser cuts, and a burst where a piece reaches the collector. The game reads without them.
     public class BoardEffects : MonoBehaviour
     {
-        // In front of the toys, which keep their full depth, and of the fire.
+        // In front of the toys, which keep their full depth.
         private const float PARTICLE_Z = -3f;
+        // Added to the landing effect's sorting orders, to put them all below the fire's 0, so it draws over them.
+        private const int BEHIND_FIRE_ORDER = -20;
 
         [Tooltip("Emitted from code: emission off, world simulation space.")]
         [SerializeField] private ParticleSystem _cutSparks;
@@ -45,7 +47,7 @@ namespace LaserSlice.Gameplay
                 if (landing == null)
                 {
                     // Plays on its own when it is made.
-                    _landings.Add(Instantiate(_landingEffect, position, Quaternion.identity, transform));
+                    _landings.Add(CreateLanding(position));
                     continue;
                 }
 
@@ -62,6 +64,17 @@ namespace LaserSlice.Gameplay
             {
                 landing.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
+        }
+
+        private ParticleSystem CreateLanding(Vector3 position)
+        {
+            var landing = Instantiate(_landingEffect, position, Quaternion.identity, transform);
+            foreach (var layer in landing.GetComponentsInChildren<ParticleSystemRenderer>())
+            {
+                layer.sortingOrder += BEHIND_FIRE_ORDER;
+            }
+
+            return landing;
         }
 
         private ParticleSystem FindFinishedLanding()
