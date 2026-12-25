@@ -20,6 +20,7 @@ namespace LaserSlice.Editor
         private const string SPORTS = "Sports_equipment-Low_Poly_Big_Pack";
 
         // Name, pack prefab, the root rotation that turns the chosen side to the camera, and width in board units.
+        // The odd angles tilt a toy to where it rests without rocking.
         private static readonly (string Name, string Source, Vector3 View, float Width)[] TABLE =
         {
             ("Dice", TOYS + "/dice", new Vector3(0f, 0f, 0f), 1.2f),
@@ -27,14 +28,14 @@ namespace LaserSlice.Editor
             ("BeachBall", TOYS + "/beachBall", new Vector3(0f, 0f, 0f), 2.4f),
             ("Chocolate", FOOD + "/chocolate", new Vector3(0f, 90f, -90f), 3.6f),
             ("Loaf", FOOD + "/loaf", new Vector3(0f, 90f, 0f), 5f),
-            ("CheeseWedge", FOOD + "/cheese_part", new Vector3(-90f, 0f, 0f), 2f),
+            ("CheeseWedge", FOOD + "/cheese_part", new Vector3(-67.5f, 90f, -90f), 2f),
             ("MilkCarton", FOOD + "/milkPack", new Vector3(0f, 90f, 0f), 1.1f),
-            ("PizzaSlice", FOOD + "/pizzaSlice", new Vector3(-90f, 0f, 0f), 2.4f),
+            ("PizzaSlice", FOOD + "/pizzaSlice", new Vector3(-88.5f, 90f, -90f), 2.4f),
             ("Cookie", FOOD + "/cookie", new Vector3(-90f, 0f, 0f), 1.2f),
-            ("WatermelonSlice", FOOD + "/watermelon_part", new Vector3(0f, 90f, 0f), 2.8f),
+            ("WatermelonSlice", FOOD + "/watermelon_part", new Vector3(7f, 90f, 0f), 2.8f),
             ("Orange", FOOD + "/orange", new Vector3(0f, 0f, 0f), 1.2f),
-            ("Lemon", FOOD + "/lemon", new Vector3(0f, 90f, 0f), 1.6f),
-            ("Watermelon", FOOD + "/watermelon", new Vector3(0f, 90f, 0f), 3.4f),
+            ("Lemon", FOOD + "/lemon", new Vector3(-9f, 90f, 0f), 1.6f),
+            ("Watermelon", FOOD + "/watermelon", new Vector3(6.8f, 90f, 0f), 3.4f),
             ("SoccerBall", SPORTS + "/soccer_ball", new Vector3(0f, 0f, 0f), 1.8f),
             ("BowlingPin", SPORTS + "/bowling_pin", new Vector3(0f, 0f, 0f), 0.9f),
             ("Surfboard", SPORTS + "/surfboard", new Vector3(0f, 90f, -90f), 6f),
@@ -79,12 +80,10 @@ namespace LaserSlice.Editor
             var root = (GameObject)PrefabUtility.InstantiatePrefab(source);
             root.name = name;
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(view));
-            var renderer = root.GetComponentInChildren<MeshRenderer>();
-            root.transform.localScale *= width / renderer.bounds.size.x;
-
-            var toy = renderer.gameObject;
+            var toy = root.GetComponentInChildren<MeshRenderer>().gameObject;
+            root.transform.localScale *= width / DrawnBounds(toy).size.x;
             // The pack's models are not all centred, and a toy off the board plane would be cut off centre.
-            toy.transform.position -= renderer.bounds.center;
+            toy.transform.position -= DrawnBounds(toy).center;
             toy.layer = LayerMask.NameToLayer(PIECE_LAYER);
 
             // A box or sphere would stay whole when the toy is cut.
@@ -109,5 +108,9 @@ namespace LaserSlice.Editor
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
         }
+
+        // Measured from the vertices, because the renderer's bounds are too large for a tilted mesh.
+        private static Bounds DrawnBounds(GameObject toy) => GeometryUtility.CalculateBounds(
+            toy.GetComponent<MeshFilter>().sharedMesh.vertices, toy.transform.localToWorldMatrix);
     }
 }

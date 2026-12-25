@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &8949648001159446417
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3753811116494396153, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_Name
+      value: Cookie
+      objectReference: {fileID: 0}
+    - target: {fileID: 3753811116755906826, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4096409255423822941, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -6683107916095652537, guid: 10669f43178109044b7b2a4876e0e6a0, type: 3}
+    - target: {fileID: 4096409255423822941, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_Material
+      value: 
+      objectReference: {fileID: 13400000, guid: e77438550358344ef8cc582d72c20ad0, type: 2}
+    - target: {fileID: 4563245929365613488, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.00011224922
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929365613488, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.034658488
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929365613488, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.000047135178
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 4.2700586
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 4.2700586
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 4.2700586
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4563245929628418115, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3753811116755906826, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 885193215426668024}
+  m_SourcePrefab: {fileID: 100100000, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+--- !u!1 &5200459251956403867 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3753811116755906826, guid: 0c9b31e5888c0874cb8a8cccd15308bd, type: 3}
+  m_PrefabInstance: {fileID: 8949648001159446417}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &885193215426668024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5200459251956403867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9ed0a870318e455a84e69d9addef159, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LaserSlice.Gameplay.CuttableBody
