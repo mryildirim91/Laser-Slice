@@ -56,10 +56,10 @@ MonoBehaviour:
   _verifiedCuts:
   - _start: {x: 3.75, y: 9.35}
     _end: {x: 1.55, y: 3.35}
-  - _start: {x: 0.7, y: 10.55}
-    _end: {x: 3.05, y: 4.15}
-  - _start: {x: 2.35, y: 9.45}
-    _end: {x: 2.35, y: 2.05}
+  - _start: {x: 4.45, y: 5.75}
+    _end: {x: -1.5, y: 5.75}
+  - _start: {x: 3.76, y: 9.08}
+    _end: {x: 1.37, y: 2.51}
 --- !u!1001 &278563654534431265
 PrefabInstance:
   m_ObjectHideFlags: 0

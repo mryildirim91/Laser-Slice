@@ -60,12 +60,12 @@ MonoBehaviour:
     _start: {x: 0, y: 0}
     _end: {x: 0, y: 0}
   _verifiedCuts:
-  - _start: {x: -1.475, y: 7.35}
-    _end: {x: 0.275, y: 10.05}
-  - _start: {x: 0.45, y: 11.25}
-    _end: {x: 0.45, y: 5.05}
-  - _start: {x: 0.55, y: 9.85}
-    _end: {x: 0.55, y: 4.4}
+  - _start: {x: 1.13, y: 11.1}
+    _end: {x: -1.13, y: 4.9}
+  - _start: {x: 1.5, y: 11.3}
+    _end: {x: 1.5, y: 4.7}
+  - _start: {x: 0.3, y: 11.3}
+    _end: {x: 0.3, y: 4.7}
 --- !u!1001 &710114605581826
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -645,6 +645,12 @@ MonoBehaviour:
   - {fileID: 6924421829763369190, guid: bf2414cee10dd4668b52c9fefb148905, type: 3}
   - {fileID: 9085103738828586673, guid: debbc9f6830f64018b2de9b485dbea74, type: 3}
   - {fileID: 145068104949848563, guid: b4e27392c806b45e69946552c585ca20, type: 3}
+  - {fileID: 4965080200122559467, guid: 0a3347b9439434e1bb83553408f6809f, type: 3}
+  - {fileID: 3330517330960526469, guid: 40075b095a12c4ca3990ff89719b3e2d, type: 3}
+  - {fileID: 4767903332804797191, guid: df1ecbc603d20423a8fd6ffdad3c69f5, type: 3}
+  - {fileID: 1287737584722931791, guid: b3f179f303fe84c2ca6a036fef753b2b, type: 3}
+  - {fileID: 1500262651669987002, guid: f71cb81cc3f7245c5bdd8b339bee061d, type: 3}
+  - {fileID: 75558918721163289, guid: 401a508f182d4462992663e67c84c952, type: 3}
   _hud: {fileID: 1654202558}
   _panels: {fileID: 278083733}
   _effects: {fileID: 331657565}

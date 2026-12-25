@@ -59,8 +59,8 @@ MonoBehaviour:
   _verifiedCuts:
   - _start: {x: -2.9, y: 11.5}
     _end: {x: 3, y: 3.4}
-  - _start: {x: -3.3, y: 12.15}
-    _end: {x: -1.35, y: 6.75}
+  - _start: {x: -3.01, y: 11.75}
+    _end: {x: -0.96, y: 6.11}
   - _start: {x: -3.85, y: 11.05}
     _end: {x: -2, y: 5.95}
   - _start: {x: -2.25, y: 11.25}
