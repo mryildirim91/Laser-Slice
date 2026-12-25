@@ -40,6 +40,8 @@ namespace LaserSlice.Gameplay
         private const float BOARD_HEIGHT = 13f;
         // Toys resting on a peg or on each other may sink in by this much.
         private const float OVERLAP_TOLERANCE = 0.02f;
+        // How far off the board plane the middle of a toy's mesh may be.
+        private const float DEPTH_TOLERANCE = 0.05f;
 
         // What is wrong with the authored layout. Empty when nothing is.
         public List<string> FindProblems()
@@ -80,6 +82,18 @@ namespace LaserSlice.Gameplay
                 {
                     problems.Add($"{toy.name}: the mesh is missing or does not have Read/Write turned on.");
                     continue;
+                }
+
+                // A box or sphere left over from the pack would stay whole when the toy is cut, unseen.
+                if (toy.GetComponentsInChildren<Collider>().Length > 1)
+                {
+                    problems.Add($"{toy.name}: has another collider besides its Mesh Collider.");
+                }
+
+                var depthOffset = toy.GetComponent<MeshRenderer>().bounds.center.z;
+                if (Mathf.Abs(depthOffset) > DEPTH_TOLERANCE)
+                {
+                    problems.Add($"{toy.name}: its mesh is {depthOffset:F2} off the board plane.");
                 }
 
                 // The collider's, because a turned toy's renderer bounds are larger than the toy.

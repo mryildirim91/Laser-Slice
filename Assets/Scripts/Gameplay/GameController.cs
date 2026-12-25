@@ -19,6 +19,7 @@ namespace LaserSlice.Gameplay
         private const int TARGET_FRAME_RATE = 60;
         // Absorbs rounding once every piece of a 100% goal has been collected.
         private const float FULL_TARGET_TOLERANCE = 0.001f;
+        private const string LEVEL_KEY = "LaserSlice.Level";
 
         [SerializeField] private PieceField _pieceField;
         [SerializeField] private LaserBeam _laserBeam;
@@ -68,7 +69,8 @@ namespace LaserSlice.Gameplay
         {
             if (_levels.Count > 0)
             {
-                LoadLevel(0);
+                // Clamped, in case the list has become shorter since the level was saved.
+                LoadLevel(Mathf.Clamp(PlayerPrefs.GetInt(LEVEL_KEY, 0), 0, _levels.Count - 1));
                 return;
             }
 
@@ -104,10 +106,16 @@ namespace LaserSlice.Gameplay
         // After the last level comes the first one again.
         public void Next()
         {
-            if (State == GameState.Won)
+            if (State != GameState.Won)
             {
-                LoadLevel((_levelIndex + 1) % _levels.Count);
+                return;
             }
+
+            var next = (_levelIndex + 1) % _levels.Count;
+            PlayerPrefs.SetInt(LEVEL_KEY, next);
+            // A mobile app can be killed before Unity writes the preferences by itself.
+            PlayerPrefs.Save();
+            LoadLevel(next);
         }
 
         public void Pause()

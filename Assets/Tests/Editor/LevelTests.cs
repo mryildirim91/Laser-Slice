@@ -22,6 +22,14 @@ namespace LaserSlice.Tests.Editor
         private const float CLEARING_PEG_X = 0.5f;
         private const float JAMMING_PEG_X = 1.2f;
         private const string LEVEL_FOLDER = "Assets/Prefabs/Levels";
+        private const string GAME_SCENE = "Assets/Scenes/Game.unity";
+        // How inaccurately a player may draw a verified cut, and how often the route still has to win.
+        private const float CUT_SHIFT = 0.15f;
+        private const float CUT_TURN = 3f;
+        private const float WIN_RATE = 0.8f;
+        private const float RECOVERY_WIN_RATE = 0.9f;
+        private static readonly string[] RECOVERY_LEVELS =
+            { "Level_07", "Level_17", "Level_21", "Level_27", "Level_37", "Level_47" };
 
         private readonly List<Object> _assets = new();
         private Scene _scene;
@@ -290,15 +298,84 @@ namespace LaserSlice.Tests.Editor
                 Assert.Ignore("No verified cuts are recorded.");
             }
 
-            // The settings and walls of the real game, so that the pile behaves as it does in play.
-            var settings = AssetDatabase.LoadAssetAtPath<SliceSettings>("Assets/Settings/SliceSettings.asset");
-            Set(_field, "_settings", settings);
-            Set(_controller, "_settings", settings);
-            var board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Board.prefab"));
-            SceneManager.MoveGameObjectToScene(board, _scene);
+            SetUpGame();
             Play(level);
 
             Replay(level);
+        }
+
+        // Slow, so it runs only when asked for.
+        [Explicit]
+        [TestCaseSource(nameof(LevelPrefabNames))]
+        public void LevelPrefab_ToleratesInaccurateCuts(string prefabName)
+        {
+            var level = LoadLevelPrefab(prefabName);
+            if (level.VerifiedCuts.Count == 0)
+            {
+                Assert.Ignore("No verified cuts are recorded.");
+            }
+
+            var wins = 0;
+            var tries = 0;
+            // Every cut of the route is off in the same way, in each of the eight ways around the exact one.
+            for (var shift = -1; shift <= 1; shift++)
+            {
+                for (var turn = -1; turn <= 1; turn++)
+                {
+                    if (shift == 0 && turn == 0)
+                    {
+                        continue;
+                    }
+
+                    // A physics scene that has been used before plays the same cuts differently.
+                    TearDown();
+                    SetUp();
+                    SetUpGame();
+                    Play(level);
+                    MakeCuts(level, shift * CUT_SHIFT, turn * CUT_TURN);
+                    tries++;
+                    wins += _controller.State == GameState.Won ? 1 : 0;
+                }
+            }
+
+            var rate = (float)wins / tries;
+            var needed = System.Array.IndexOf(RECOVERY_LEVELS, prefabName) < 0 ? WIN_RATE : RECOVERY_WIN_RATE;
+            TestContext.WriteLine($"{prefabName}: won {wins} of {tries}.");
+            Assert.GreaterOrEqual(rate, needed, $"Won {wins} of {tries}.");
+        }
+
+        // The levels the game plays, as listed in its scene. An unsolved one fails here instead of being skipped.
+        [Test]
+        public void EveryCampaignLevel_HasVerifiedCuts()
+        {
+            var game = EditorSceneManager.OpenPreviewScene(GAME_SCENE);
+            try
+            {
+                GameController controller = null;
+                foreach (var root in game.GetRootGameObjects())
+                {
+                    controller ??= root.GetComponentInChildren<GameController>(true);
+                }
+
+                Assert.IsNotNull(controller, $"{GAME_SCENE} has no Game Controller.");
+                var levels = new SerializedObject(controller).FindProperty("_levels");
+                Assert.Greater(levels.arraySize, 0, "No levels are registered.");
+
+                var previousNumber = 0;
+                for (var i = 0; i < levels.arraySize; i++)
+                {
+                    var level = levels.GetArrayElementAtIndex(i).objectReferenceValue as Level;
+                    Assert.IsNotNull(level, $"Entry {i} of the level list is empty.");
+                    var number = int.Parse(level.name.Substring("Level_".Length));
+                    Assert.Greater(number, previousNumber, $"{level.name} is listed twice or out of order.");
+                    Assert.IsNotEmpty(level.VerifiedCuts, $"{level.name} has no verified cuts.");
+                    previousNumber = number;
+                }
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(game);
+            }
         }
 
         private static IEnumerable<string> LevelPrefabNames()
@@ -316,20 +393,48 @@ namespace LaserSlice.Tests.Editor
             return level;
         }
 
-        // Makes each cut of the route once the pile has come to rest, and expects the level to be won.
+        // The settings and walls of the real game, so that the pile behaves as it does in play.
+        private void SetUpGame()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<SliceSettings>("Assets/Settings/SliceSettings.asset");
+            Set(_field, "_settings", settings);
+            Set(_controller, "_settings", settings);
+            var board = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Board.prefab"));
+            SceneManager.MoveGameObjectToScene(board, _scene);
+        }
+
+        // Expects the route to win as it was recorded.
         private void Replay(Level level)
+        {
+            var wastedCut = MakeCuts(level, 0f, 0f);
+
+            Assert.AreEqual(0, wastedCut, $"Cut {wastedCut} of the route split nothing.");
+            Assert.AreEqual(GameState.Won, _controller.State, $"Collected {_controller.Progress:P1}.");
+        }
+
+        // Makes each cut of the route once the pile has come to rest, each moved sideways by the shift and turned
+        // about its middle. Returns the number of the first cut that split nothing, or 0.
+        private int MakeCuts(Level level, float shift, float degrees)
         {
             Run(1f);
             for (var i = 0; i < level.VerifiedCuts.Count && _controller.State == GameState.Playing; i++)
             {
+                var stroke = level.VerifiedCuts[i];
+                var half = (Vector2)(Quaternion.Euler(0f, 0f, degrees) * (stroke.End - stroke.Start)) * 0.5f;
+                var middle = (stroke.Start + stroke.End) * 0.5f
+                             + Vector2.Perpendicular(stroke.End - stroke.Start).normalized * shift;
                 var moves = _controller.MovesLeft;
-                Cut(level.VerifiedCuts[i].Start, level.VerifiedCuts[i].End);
+                Cut(middle - half, middle + half);
                 Run(STEP);
-                Assert.Less(_controller.MovesLeft, moves, $"Cut {i + 1} of the route split nothing.");
+                if (_controller.MovesLeft == moves)
+                {
+                    return i + 1;
+                }
+
                 RunUntilAtRest();
             }
 
-            Assert.AreEqual(GameState.Won, _controller.State, $"Collected {_controller.Progress:P1}.");
+            return 0;
         }
 
         private void RunUntilAtRest()
